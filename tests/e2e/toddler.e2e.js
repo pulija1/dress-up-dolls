@@ -381,7 +381,7 @@ test('dragging a worn dress a little and dropping it back on the doll keeps it o
   } finally { await ctx.close(); }
 });
 
-test('phone: flinging a worn hat to the side of the screen takes it off', { todo: 'BUG (UX): on a phone the doll hit area (viewBox + 15%) is wider than the space right of the category column, so dragging a hat sideways off the screen edge never counts as "off"; only dragging down to the tray or onto the buttons works' }, async () => {
+test('phone: flinging a worn hat to the side of the screen takes it off', async () => {
   const { ctx, page } = await play(VIEWPORTS.phone);
   try {
     await selectCategory(page, 'hats');
@@ -394,7 +394,7 @@ test('phone: flinging a worn hat to the side of the screen takes it off', { todo
   } finally { await ctx.close(); }
 });
 
-test('swiping the tray sideways on a phone scrolls it so the other dresses can be reached', { todo: 'BUG: drag.js preventWhileActive() calls preventDefault on every touchmove once a finger is down on a card (g is set on pointerdown, before any drag), so the tray (touch-action: pan-x / pan-y) can never be scrolled by a finger: on a phone only 3 of 14 dresses are reachable' }, async () => {
+test('swiping the tray sideways on a phone scrolls it so the other dresses can be reached', async () => {
   const { ctx, page } = await play(VIEWPORTS.phone);
   try {
     const c = await center(page.locator('#tray .item').nth(1));
@@ -406,7 +406,7 @@ test('swiping the tray sideways on a phone scrolls it so the other dresses can b
   } finally { await ctx.close(); }
 });
 
-test('swiping the tray up on an iPad held sideways scrolls to the last row', { todo: 'BUG: same drag.js touchmove preventDefault; on iPad mini landscape the last row of dresses is cut off and cannot be scrolled into view with a finger' }, async () => {
+test('swiping the tray up on an iPad held sideways scrolls to the last row', async () => {
   const { ctx, page } = await play(VIEWPORTS.ipadMiniLandscape);
   try {
     const c = await center(page.locator('#tray .item').nth(4));
@@ -518,7 +518,7 @@ test('long press on a card and on the doll: no menu, no text selection, no stuck
   } finally { await ctx.close(); }
 });
 
-test('a slow tap (finger held ~1.5 s, no movement) on a card still puts it on', { todo: 'BUG (UX): drag.js TAP_MAX_MS = 1000 drops any press held longer than 1 s; 5-year-olds often press-and-hold, nothing happens and there is no feedback' }, async () => {
+test('a slow tap (finger held ~1.5 s, no movement) on a card still puts it on', async () => {
   const { ctx, page } = await play(VIEWPORTS.ipadMiniPortrait);
   try {
     const card = await center(page.locator('#tray .item').nth(0));
@@ -614,6 +614,11 @@ test('save a look, open the looks, tap it to wear it, delete it, close with X an
     // delete
     await tapEl(page, page.locator('#btn-looks'));
     await page.waitForTimeout(400);
+    // first tap only arms the delete button (a stray tap can't lose a favourite look)
+    await tapEl(page, page.locator('.look-del').first());
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#looks-grid .look').count(), 1, 'one tap does not delete');
+    assert.equal(await page.locator('.look-del.is-armed').count(), 1, 'delete button is armed');
     await tapEl(page, page.locator('.look-del').first());
     await page.waitForTimeout(600);
     assert.equal(await page.locator('#looks-grid .look').count(), 0, 'deleted');
@@ -628,7 +633,7 @@ test('save a look, open the looks, tap it to wear it, delete it, close with X an
   } finally { await ctx.close(); }
 });
 
-test('the delete X on a saved look is at least 64 px for small fingers', { todo: 'BUG (polish): .look-del is 64px but styled transform: scale(.82), so it renders ~52 px (below the 64 px toddler rule); it also deletes with a single tap, no undo' }, async () => {
+test('the delete X on a saved look is at least 64 px for small fingers', async () => {
   const { ctx, page } = await play(VIEWPORTS.phone);
   try {
     await tapEl(page, page.locator('#tray .item').first());
@@ -641,7 +646,7 @@ test('the delete X on a saved look is at least 64 px for small fingers', { todo:
   } finally { await ctx.close(); }
 });
 
-test('saving a bare doll does not pretend to save (no photo, no tada, when nothing is kept)', { todo: 'BUG (minor): main.js #btn-save handler ignores storage.saveLook() returning null for an empty outfit (and for a duplicate of the newest look): it still plays tada and flies a photo into the looks button, but the looks panel then shows nothing new' }, async () => {
+test('saving a bare doll does not pretend to save (no photo, no tada, when nothing is kept)', async () => {
   const { ctx, page } = await play(VIEWPORTS.phone);
   try {
     await tapEl(page, page.locator('#btn-save'));

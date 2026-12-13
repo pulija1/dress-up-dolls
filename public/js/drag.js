@@ -16,7 +16,7 @@
 //   .drag-ghost                 the floating copy that follows the finger (on <body>)
 
 export const DRAG_THRESHOLD_PX = 8;     // movement before a press becomes a drag
-export const TAP_MAX_MS = 1000;         // a press without movement shorter than this is a tap
+export const TAP_MAX_MS = Infinity;     // any press that never moved is a tap (little ones press and hold)
 export const DOLL_HIT_GROW = 0.15;      // doll hit area grows by 15% (toddlers are imprecise)
 export const MIN_GHOST_PX = 56;         // never make the ghost smaller than this
 const LIFT_SCALE = 1.1;
@@ -117,8 +117,15 @@ export function initDrag({ stage, tray, outfit, items = [] } = {}) {
     return expandRect(r, DOLL_HIT_GROW);
   }
 
+  // Taking a worn item off should only need a fling past the doll herself, not past the whole padded stage.
+  function dollBodyRect() {
+    const body = dollSvg()?.querySelector("#doll-body");
+    const r = body?.getBoundingClientRect();
+    return r && r.width > 0 ? expandRect(r, 0.05) : dollHitRect();
+  }
+
   function overDoll(x, y) {
-    const r = dollHitRect();
+    const r = g?.kind === "worn" ? dollBodyRect() : dollHitRect();
     if (isInsideRect(x, y, r)) return true;
     // the ghost is lifted above a finger: let its centre count too
     return !!g?.ghost && isInsideRect(x + g.offX, y + g.offY, r);
@@ -154,10 +161,24 @@ export function initDrag({ stage, tray, outfit, items = [] } = {}) {
     g.x = e.clientX; g.y = e.clientY;
     if (!g.dragging) {
       if (!passedThreshold(g.x0, g.y0, g.x, g.y)) return;
+      // A finger swipe along the tray's own scroll direction scrolls the tray instead of dragging.
+      if (g.kind === "tray" && g.pointerType !== "mouse" && isTrayScrollSwipe(g)) {
+        try { g.el.releasePointerCapture?.(g.pointerId); } catch { /* ignore */ }
+        g = null;
+        return;
+      }
       startDrag();
     }
     if (e.cancelable) e.preventDefault();
     scheduleFrame();
+  }
+
+  function isTrayScrollSwipe(gesture) {
+    const dx = Math.abs(gesture.x - gesture.x0), dy = Math.abs(gesture.y - gesture.y0);
+    const ta = win.getComputedStyle?.(gesture.el).touchAction || "";
+    if (/pan-x/.test(ta) && tray.scrollWidth > tray.clientWidth + 2) return dx > dy;
+    if (/pan-y/.test(ta) && tray.scrollHeight > tray.clientHeight + 2) return dy > dx;
+    return false;
   }
 
   function onPointerUp(e) {
@@ -411,7 +432,8 @@ export function initDrag({ stage, tray, outfit, items = [] } = {}) {
   }
 
   const prevent = (e) => { if (e.cancelable) e.preventDefault(); };
-  const preventWhileActive = (e) => { if (g && e.cancelable) e.preventDefault(); };
+  // Only block touch scrolling once a real drag has started, so a swipe on the tray can still scroll it.
+  const preventWhileActive = (e) => { if (g?.dragging && e.cancelable) e.preventDefault(); };
 
   on(tray, "pointerdown", (e) => onPointerDown(e, "tray"));
   on(stage, "pointerdown", (e) => onPointerDown(e, "worn"));

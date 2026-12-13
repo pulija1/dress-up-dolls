@@ -710,12 +710,22 @@ html.is-dragging .item:hover .item-card { transform: none; }
   color: #fff;
   background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .6) 0 12%, transparent 13%), linear-gradient(180deg, #c3a7ff, #9a7cf0);
   box-shadow: 0 0 0 4px #fff, 0 5px 0 4px #7c60d0, 0 8px 16px rgba(110, 70, 180, .3);
-  transform: scale(.82);
-  transition: transform .2s var(--bounce);
+  transition: transform .2s var(--bounce), background .2s;
 }
-.look-del svg { width: 58%; height: 58%; }
-.look-del:hover { transform: scale(.92); }
-.look-del:active { transform: scale(.75); }
+.look-del svg { width: 50%; height: 50%; }
+.look-del:hover { transform: scale(1.06); }
+.look-del:active { transform: scale(.9); }
+/* first tap arms it: turns pink-red and wiggles; second tap deletes */
+.look-del.is-armed {
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .6) 0 12%, transparent 13%), linear-gradient(180deg, #ff8fb1, #ff4d7d);
+  box-shadow: 0 0 0 4px #fff, 0 5px 0 4px #d6336c, 0 8px 16px rgba(214, 51, 108, .35);
+  animation: armed-wiggle .5s ease-in-out infinite;
+}
+@keyframes armed-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+/* save with nothing new to save: a little head-shake instead of a photo */
+.nope { animation: nope-shake .4s ease-in-out; }
+@keyframes nope-shake { 0%, 100% { translate: 0; } 25% { translate: -6px; } 75% { translate: 6px; } }
+@media (prefers-reduced-motion: reduce) { .look-del.is-armed, .nope { animation: none; } }
 
 .looks-empty {
   grid-column: 1 / -1;

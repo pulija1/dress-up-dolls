@@ -282,7 +282,13 @@ $('#btn-reset').addEventListener('click', (e) => {
 $('#btn-save').addEventListener('click', (e) => {
   pressFx(e.currentTarget);
   const worn = outfit.worn();
-  safe(() => storage.saveLook(worn));
+  const before = (safe(() => storage.listLooks()) || [])[0]?.id;
+  const look = safe(() => storage.saveLook(worn));
+  if (!look || look.id === before) {           // nothing on, or the same look again: no pretend photo
+    playSound('pop');
+    const b = e.currentTarget; b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+    return;
+  }
   playSound('tada');
   photoFlash(worn);
 });
@@ -360,6 +366,15 @@ looksPanel.addEventListener('click', (e) => {
   const wear = e.target.closest('.look-wear');
   const card = e.target.closest('.look');
   if (del && card) {
+    // Two taps to delete, so a stray tap can't throw a favourite look away.
+    if (!del.classList.contains('is-armed')) {
+      looksPanel.querySelectorAll('.look-del.is-armed').forEach((b) => b.classList.remove('is-armed'));
+      del.classList.add('is-armed');
+      playSound('click');
+      clearTimeout(del._disarm);
+      del._disarm = setTimeout(() => del.classList.remove('is-armed'), 3000);
+      return;
+    }
     safe(() => storage.deleteLook(card.dataset.lookId));
     playSound('pop');
     const finish = () => renderLooks();
