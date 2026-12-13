@@ -1,1 +1,123 @@
-<!doctype html><title>Dress-Up Dolls</title>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Dress-Up">
+  <meta name="theme-color" content="#ffd3ea">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="A gentle dress-up game for little ones: tap or drag clothes onto the doll.">
+  <title>Dress-Up Dolls</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd3ea'/%3E%3Cpath d='M24 14h16l-3 10 13 26H14l13-26z' fill='%23ff5fa2'/%3E%3Cpath d='M27 24h10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M46 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23ffc93c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <i class="float heart" style="--x:6%;--d:19s;--delay:-2s;--s:1.1;--h:#ff9cc8"></i>
+    <i class="float star" style="--x:14%;--d:24s;--delay:-11s;--s:.8;--h:#ffd166"></i>
+    <i class="float heart" style="--x:23%;--d:21s;--delay:-6s;--s:.7;--h:#c6a8ff"></i>
+    <i class="float star" style="--x:31%;--d:27s;--delay:-17s;--s:1;--h:#8fd8ff"></i>
+    <i class="float heart" style="--x:42%;--d:23s;--delay:-14s;--s:.9;--h:#ffb3d6"></i>
+    <i class="float star" style="--x:51%;--d:20s;--delay:-3s;--s:.7;--h:#ffd166"></i>
+    <i class="float heart" style="--x:60%;--d:26s;--delay:-20s;--s:1.2;--h:#9ee6d3"></i>
+    <i class="float star" style="--x:68%;--d:22s;--delay:-9s;--s:.9;--h:#ff9cc8"></i>
+    <i class="float heart" style="--x:77%;--d:25s;--delay:-1s;--s:.8;--h:#c6a8ff"></i>
+    <i class="float star" style="--x:85%;--d:19s;--delay:-13s;--s:1.1;--h:#8fd8ff"></i>
+    <i class="float heart" style="--x:93%;--d:28s;--delay:-7s;--s:.9;--h:#ffd166"></i>
+    <i class="twinkle" style="--x:10%;--y:18%;--delay:-1s"></i>
+    <i class="twinkle" style="--x:36%;--y:8%;--delay:-2.4s"></i>
+    <i class="twinkle" style="--x:57%;--y:30%;--delay:-.6s"></i>
+    <i class="twinkle" style="--x:82%;--y:12%;--delay:-3.1s"></i>
+    <i class="twinkle" style="--x:90%;--y:64%;--delay:-1.7s"></i>
+    <i class="twinkle" style="--x:4%;--y:72%;--delay:-2.9s"></i>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <h1 class="title">
+        <svg class="title-heart" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 42S5 30.5 5 17.5C5 11 10 6 16 6c3.6 0 6.5 1.8 8 4.6C25.5 7.8 28.4 6 32 6c6 0 11 5 11 11.5C43 30.5 24 42 24 42z" fill="#ff5fa2"/><ellipse cx="15" cy="15" rx="4" ry="2.6" fill="#fff" opacity=".7" transform="rotate(-30 15 15)"/></svg>
+        <span class="title-text">Dress-Up Dolls</span>
+      </h1>
+
+      <nav class="tools" aria-label="Actions">
+        <button type="button" id="btn-surprise" class="tool tool-surprise" aria-label="Surprise outfit" title="Surprise!">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M9 41 29 21" stroke="#6b3a74" stroke-width="6" stroke-linecap="round"/>
+            <path d="M9 41 17 33" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+            <path d="M33 5l3.2 7.3 7.8.8-5.9 5.2 1.7 7.7L33 22l-6.8 4 1.7-7.7L22 13.1l7.8-.8z" fill="#ffc93c" stroke="#f59e0b" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M12 10l1.2 2.8L16 14l-2.8 1.2L12 18l-1.2-2.8L8 14l2.8-1.2z" fill="#fff"/>
+            <path d="M42 32l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#fff"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-reset" class="tool tool-reset" aria-label="Take everything off" title="Take it all off">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M24 17v-2.5a4.5 4.5 0 1 0-4.5-4.5" fill="none" stroke="#6b3a74" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M24 17 5.5 32.5C4 33.8 5 36 7 36h34c2 0 3-2.2 1.5-3.5z" fill="#fff" stroke="#6b3a74" stroke-width="3.4" stroke-linejoin="round"/>
+            <path d="M13 36h22" stroke="#7fd8c3" stroke-width="3.4" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-save" class="tool tool-save" aria-label="Save this look" title="Save">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M16 11l2.5-4h11l2.5 4" fill="#ffb3d6" stroke="#6b3a74" stroke-width="3" stroke-linejoin="round"/>
+            <rect x="4" y="11" width="40" height="29" rx="8" fill="#fff" stroke="#6b3a74" stroke-width="3"/>
+            <circle cx="24" cy="25.5" r="9.5" fill="#ffe3f1" stroke="#6b3a74" stroke-width="3"/>
+            <path d="M24 31s-5-3-5-6.3c0-1.7 1.3-3 2.8-3 1 0 1.8.5 2.2 1.3.4-.8 1.2-1.3 2.2-1.3 1.5 0 2.8 1.3 2.8 3C29 28 24 31 24 31z" fill="#ff5fa2"/>
+            <circle cx="37" cy="17" r="2" fill="#ffc93c"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-looks" class="tool tool-looks" aria-label="My saved looks" title="My looks">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <rect x="5" y="9" width="27" height="31" rx="5" fill="#c6f1ff" stroke="#6b3a74" stroke-width="3" transform="rotate(-10 18 24)"/>
+            <rect x="16" y="8" width="27" height="33" rx="5" fill="#fff" stroke="#6b3a74" stroke-width="3" transform="rotate(7 29 24)"/>
+            <path d="M30 31s-6-3.6-6-7.6c0-2 1.6-3.6 3.4-3.6 1.2 0 2.1.6 2.6 1.5.5-.9 1.4-1.5 2.6-1.5 1.8 0 3.4 1.6 3.4 3.6 0 4-6 7.6-6 7.6z" fill="#ff5fa2" transform="rotate(7 29 24)"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-sound" class="tool tool-sound" aria-label="Mute sound" aria-pressed="false" title="Sound">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M7 19h7l10-8v26l-10-8H7z" fill="#fff" stroke="#6b3a74" stroke-width="3.2" stroke-linejoin="round"/>
+            <g class="sound-waves" fill="none" stroke="#6b3a74" stroke-width="3.2" stroke-linecap="round">
+              <path d="M30 18.5a8 8 0 0 1 0 11"/>
+              <path d="M35 13.5a15 15 0 0 1 0 21"/>
+            </g>
+            <g class="sound-off" stroke="#ff5f7e" stroke-width="3.6" stroke-linecap="round">
+              <path d="M31 18l11 12M42 18 31 30"/>
+            </g>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main id="stage" class="stage" aria-label="Doll">
+      <div class="spotlight" aria-hidden="true"></div>
+      <div class="doll-frame">
+        <div class="podium" aria-hidden="true"></div>
+        <svg id="doll" viewBox="0 0 300 600" role="img" aria-label="Doll" preserveAspectRatio="xMidYMax meet"></svg>
+      </div>
+      <div class="flash" aria-hidden="true"></div>
+    </main>
+
+    <nav id="categories" class="categories" aria-label="Kinds of clothes"></nav>
+
+    <section id="tray" class="tray" aria-label="Clothes"></section>
+  </div>
+
+  <dialog id="looks-panel" class="looks-panel" aria-label="My saved looks">
+    <div class="looks-head">
+      <svg class="looks-head-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <path d="M24 42S5 30.5 5 17.5C5 11 10 6 16 6c3.6 0 6.5 1.8 8 4.6C25.5 7.8 28.4 6 32 6c6 0 11 5 11 11.5C43 30.5 24 42 24 42z" fill="#ff5fa2"/>
+      </svg>
+      <button type="button" class="looks-close" aria-label="Close" title="Close">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M14 14l20 20M34 14 14 34" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="looks-grid" id="looks-grid"></div>
+  </dialog>
+
+  <div class="saved-layer" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
