@@ -357,6 +357,7 @@ function closeLooks() {
 }
 // Clear the minis once closed so duplicate SVG ids never live inside a hidden dialog.
 looksPanel.addEventListener('close', () => { looksGrid.innerHTML = ''; });
+looksPanel.addEventListener('cancel', () => { looksGrid.innerHTML = ''; }); // Escape: clear at once, not a tick later
 
 $('#btn-looks').addEventListener('click', (e) => { pressFx(e.currentTarget); openLooks(); });
 $('.looks-close').addEventListener('click', () => { playSound('click'); closeLooks(); });
@@ -375,9 +376,16 @@ looksPanel.addEventListener('click', (e) => {
       del._disarm = setTimeout(() => del.classList.remove('is-armed'), 3000);
       return;
     }
+    const idx = [...looksPanel.querySelectorAll('.look')].indexOf(card);
+    const hadFocus = looksPanel.contains(document.activeElement);
     safe(() => storage.deleteLook(card.dataset.lookId));
     playSound('pop');
-    const finish = () => renderLooks();
+    const finish = () => {
+      renderLooks();
+      if (!hadFocus) return;                    // keep keyboard users where they were
+      const dels = looksPanel.querySelectorAll('.look-del');
+      (dels[Math.min(idx, dels.length - 1)] || looksPanel.querySelector('.looks-close'))?.focus();
+    };
     if (reduceMotion() || !card.animate) finish();
     else card.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.4) rotate(-8deg)', opacity: 0 }], { duration: 260, easing: 'ease-in' }).onfinish = finish;
   } else if (wear && card) {

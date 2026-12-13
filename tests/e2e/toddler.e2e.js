@@ -710,8 +710,10 @@ test('reload: the outfit is remembered', async () => {
   try {
     await tapEl(page, page.locator('#btn-surprise'));
     await selectCategory(page, 'hats');
-    await tapEl(page, page.locator('#tray .item').nth(2));
+    // tap a hat that is not already on (Surprise may have picked one), so a hat is surely worn
+    await tapEl(page, page.locator('#tray .item:not(.is-worn)').first());
     const before = await wornFlat(page);
+    assert.ok(before.hats, 'a hat is worn before reloading');
     await page.reload();
     await page.waitForSelector('#app.is-ready');
     await page.waitForSelector('#doll .worn-item');

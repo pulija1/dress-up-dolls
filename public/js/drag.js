@@ -40,6 +40,9 @@ export function isInsideRect(x, y, rect, pad = 0) {
 
 /** Grow a rect by `frac` of its size in total (half on each side). Returns {left, top, width, height, right, bottom}. */
 export function expandRect(rect, frac = DOLL_HIT_GROW) {
+  // accept {left, top, width, height} and {left, top, right, bottom}
+  if (!(rect.width >= 0) && Number.isFinite(rect.right)) rect = { ...rect, width: rect.right - rect.left };
+  if (!(rect.height >= 0) && Number.isFinite(rect.bottom)) rect = { ...rect, height: rect.bottom - rect.top };
   const dx = (rect.width * frac) / 2;
   const dy = (rect.height * frac) / 2;
   const left = rect.left - dx;
@@ -285,7 +288,8 @@ export function initDrag({ stage, tray, outfit, items = [] } = {}) {
       // dropped back on the doll: keep it, settle the ghost onto its spot
       flyToDoll(ghost, gesture);
     } else {
-      outfit.remove(category);
+      // only take it off if it is still the item being worn (the outfit may have changed mid-drag)
+      if (typeof outfit.isWorn !== "function" || outfit.isWorn(itemId)) outfit.remove(category);
       puff(ghost, gesture, cx, cy);
     }
     emit("dressup:drop", { itemId, onDoll, x, y });
@@ -442,6 +446,7 @@ export function initDrag({ stage, tray, outfit, items = [] } = {}) {
   on(win, "pointercancel", onCancel);
   on(doc, "lostpointercapture", onLostCapture, { capture: true });
   on(win, "blur", () => cancelGesture());
+  on(doc, "keydown", (e) => { if (e.key === "Escape" && g) { e.preventDefault(); cancelGesture(); } });
   on(doc, "visibilitychange", () => { if (doc.hidden) cancelGesture(); });
   on(doc, "touchmove", preventWhileActive, { passive: false });   // belt and braces against scrolling
   on(tray, "click", onTrayClick);

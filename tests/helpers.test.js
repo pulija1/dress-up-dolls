@@ -54,7 +54,7 @@ test("expandRect + isInsideRect: a point just outside the doll still counts (for
   assert.equal(isInsideRect(100 - 300 * DOLL_HIT_GROW, 300, hit), false);
 });
 
-test("expandRect with a {left,top,right,bottom} rect (no width/height) gives NaN", { todo: "minor: expandRect only accepts width/height rects while isInsideRect accepts both shapes" }, () => {
+test("expandRect also accepts a {left,top,right,bottom} rect", () => {
   const r = expandRect({ left: 0, top: 0, right: 10, bottom: 10 }, 0.1);
   assert.ok(Number.isFinite(r.width));
 });

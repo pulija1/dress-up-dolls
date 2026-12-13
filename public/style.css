@@ -194,7 +194,7 @@ svg { -webkit-touch-callout: none; }
   animation: heartbeat 2.8s ease-in-out infinite;
 }
 .title-text {
-  background: linear-gradient(95deg, #ff4f9a 0%, #c45cff 55%, #4fb3ff 100%);
+  background: linear-gradient(95deg, #f0337f 0%, #b44cf0 55%, #2f7fe0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -829,7 +829,8 @@ html.is-dragging .item:hover .item-card { transform: none; }
 
 /* Short screens upright (small phones / browser chrome): squeeze the category column. */
 @media (orientation: portrait) and (max-height: 700px) {
-  .categories { gap: 8px; padding: 14px 10px; }
+  .categories { gap: 3px; padding: 8px 8px; align-self: center; }
+  .cat-btn[aria-pressed="true"] { transform: scale(1.04); }
   .app { --card: 88px; }
 }
 
@@ -869,4 +870,14 @@ html.is-dragging .item:hover .item-card { transform: none; }
     scroll-behavior: auto !important;
   }
   .sky { display: none; }
+}
+
+/* ---------- polish from testing ---------- */
+/* focus ring follows the rounded card instead of a sharp box */
+#tray .item { border-radius: 28%; }   /* the focus outline follows the rounded card */
+/* room for the delete buttons and their focus rings at the top of the looks grid */
+.looks-grid { padding-top: calc(clamp(18px, 3vmin, 28px) + 22px); }
+/* phones in portrait: size cards so a 4th one peeks in, hinting the tray scrolls */
+@media (orientation: portrait) and (max-width: 520px) {
+  .app { --card: calc((100vw - 64px) / 3.45); }
 }

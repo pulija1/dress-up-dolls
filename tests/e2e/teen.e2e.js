@@ -353,7 +353,7 @@ describe("keyboard only", () => {
     await close();
   });
 
-  test("looks dialog: deleting with the keyboard keeps focus inside the dialog", { todo: "BUG: after Enter on a look's delete button the card re-renders and focus falls to <body>/dialog; keyboard users lose their place (main.js looksPanel click handler -> renderLooks)" }, async () => {
+  test("looks dialog: deleting with the keyboard keeps focus inside the dialog", async () => {
     const { page, close } = await open();
     for (let i = 0; i < 3; i++) { await page.click("#btn-surprise"); await page.click("#btn-save"); }
     await settle(page, 1900);
@@ -369,7 +369,7 @@ describe("keyboard only", () => {
     await close();
   });
 
-  test("Escape cancels a drag in progress", { todo: "BUG: drag.js has no keydown handler; Escape mid-drag does nothing and the item still lands when released" }, async () => {
+  test("Escape cancels a drag in progress", async () => {
     const { page, close } = await open();
     const center = await dollPoint(page, 150, 300);
     await dragItemTo(page, "dress-ice-queen", center, { release: false });
@@ -562,7 +562,7 @@ describe("fast and odd input", () => {
     await close();
   });
 
-  test("dragging a worn item off while the outfit changes underneath does not remove the new item", { todo: "BUG (minor): drag.js finishDrag removes by category, so if Surprise/keyboard swaps that category mid-drag, dropping the old item off the doll removes the NEW item" }, async () => {
+  test("dragging a worn item off while the outfit changes underneath does not remove the new item", async () => {
     const { page, close } = await open();
     await page.click('#tray .item[data-item-id="dress-ice-queen"]');
     await settle(page, 600);
@@ -749,7 +749,7 @@ const overlaps = (page) => page.evaluate(() => {
 describe("layout and resizing", () => {
   const sizes = [
     ["desktop", { width: 1366, height: 768 }], ["laptop-small", { width: 1024, height: 640 }], ["phone", { width: 390, height: 844 }],
-    ["small-phone", { width: 360, height: 640 }, "BUG (minor/polish): at 360x640 the category pill (6x64px buttons + padding ~452px) is taller than its grid row, so it overlaps the action bar above and the tray below; the selected (scaled) Dresses button covers the bottom of the toolbar (style.css portrait max-height:700px block)"], ["phone-landscape", { width: 844, height: 390 }], ["ipad", { width: 820, height: 1180 }],
+    ["small-phone", { width: 360, height: 640 }], ["phone-landscape", { width: 844, height: 390 }], ["ipad", { width: 820, height: 1180 }],
     ["ipad-landscape", { width: 1180, height: 820 }], ["huge", { width: 2560, height: 1440 }],
   ];
   for (const [name, viewport, todo] of sizes) {
@@ -1023,14 +1023,17 @@ describe("accessibility", () => {
     await close();
   });
 
-  test("text contrast: the title meets 3:1 (large text) against the page", { todo: "BUG (minor a11y): the blue end (#4fb3ff) of the title gradient is ~2.6:1 on the pastel background, under 3:1 for large text (style.css .title-text)" }, async () => {
+  test("text contrast: the title meets 3:1 (large text) against the page", async () => {
     const { page, close } = await open();
     const ratios = await page.evaluate(() => {
       const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
       const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-      // the title is a gradient #ff4f9a -> #c45cff -> #4fb3ff on a pastel page (~#ffe6f3 .. #f4e6ff)
+      // read the title's gradient colour stops from the live CSS; the page is pastel (~#ffe6f3 .. #f4e6ff)
       const bg = [[255, 230, 243], [244, 230, 255]];
-      return [[255, 79, 154], [196, 92, 255], [79, 179, 255]].map((c) => Math.min(...bg.map((b) => ratio(c, b))));
+      const img = getComputedStyle(document.querySelector(".title-text")).backgroundImage;
+      const stops = [...img.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)].map((m) => [+m[1], +m[2], +m[3]]);
+      if (!stops.length) return [0];
+      return stops.map((c) => Math.min(...bg.map((b) => ratio(c, b))));
     });
     for (const r of ratios) assert.ok(r >= 3, `title colour stop contrast ${r.toFixed(2)}:1`);
     await close();
