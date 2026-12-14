@@ -530,11 +530,12 @@ function pop(el) {
     const vb = pageSvg.viewBox.baseVal;
     const b = el.getBBox();
     if (!vb || b.width * b.height > vb.width * vb.height * 0.3) return;
+    // Brightness only. A CSS transform here would replace the shape's own `transform` attribute
+    // (many regions are positioned with one), making it jump to another spot while it pops.
     el.animate([
-      { transform: 'scale(1)', filter: 'brightness(1.25)' },
-      { transform: 'scale(1.07)', filter: 'brightness(1.15)', offset: 0.35 },
-      { transform: 'scale(.98)', offset: 0.7 },
-      { transform: 'scale(1)', filter: 'brightness(1)' },
+      { filter: 'brightness(1.3)' },
+      { filter: 'brightness(1.15)', offset: 0.4 },
+      { filter: 'brightness(1)' },
     ], { duration: 320, easing: 'ease-out' });
   });
 }
@@ -614,8 +615,11 @@ function regionNear(x, y) {
 
 paper.addEventListener('pointerdown', (e) => {
   if (e.button > 0) return;
-  let el = e.target && e.target.closest ? e.target.closest('[data-region]') : null;
   let x = e.clientX, y = e.clientY;
+  // Use the shape exactly under the finger. On touch screens the browser may "snap" e.target to a
+  // nearby shape (touch adjustment), which coloured a neighbouring part instead of a small one.
+  const under = document.elementFromPoint(x, y);
+  let el = under && under.closest ? under.closest('[data-region]') : null;
   if (!el || !regionsG.contains(el)) {
     const near = regionNear(x, y);
     if (!near) return;
