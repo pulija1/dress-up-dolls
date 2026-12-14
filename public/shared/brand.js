@@ -15,6 +15,7 @@ export const FONT_STACK =
 export const GAMES = [
   { id: 'dress-up', name: 'Dress-Up', href: 'dress-up/', color: '#ff5fa2' },
   { id: 'color-me', name: 'Color Me', href: 'color-me/', color: '#8a6dff' },
+  { id: 'story', name: 'Story Time', href: 'story/', color: '#6f6fe0' },
 ];
 
 // [light top, deep bottom] for each letter of "Pulijala"

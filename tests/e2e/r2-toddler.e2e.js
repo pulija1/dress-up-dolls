@@ -62,7 +62,7 @@ test('hub: the splash shows the logo, then the two game bubbles appear on their 
     await hubReady(page);
     assert.ok(Date.now() - t0 < 3500, 'splash is short (<= 2.5 s + margins)');
     const games = await page.$$eval('#picker .game', (bs) => bs.map((b) => b.dataset.game));
-    assert.deepEqual(games, ['dress-up', 'color-me'], 'Dress-Up first, then Color Me');
+    assert.deepEqual(games, ['dress-up', 'color-me', 'story'], 'Dress-Up first, then Color Me, then Story Time');
     noErrors(page);
   } finally { await ctx.close(); }
 });
@@ -91,7 +91,7 @@ for (const [name, vp] of Object.entries(VIEWPORTS)) {
       await shot(page, `hub-picker-${name}`);
       assert.deepEqual(await tapTargetProblems(page, '#picker .game'), []);
       const r = await page.$$eval('#picker .game .bubble', (bs) => bs.map((b) => b.getBoundingClientRect().toJSON()));
-      assert.equal(r.length, 2);
+      assert.equal(r.length, 3);
       for (const b of r) assert.ok(b.width >= 120 && b.height >= 120, `bubble ${Math.round(b.width)}px is big for small fingers`);
       assert.equal(overlap(r[0], r[1]), 0, 'bubbles do not overlap');
       const logo = await page.$eval('#hub-logo', (e) => e.getBoundingClientRect().toJSON());

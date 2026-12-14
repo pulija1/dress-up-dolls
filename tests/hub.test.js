@@ -63,9 +63,9 @@ test("the logo, the default mascot and the home icon never share an id (they can
   assert.equal(new Set(all).size, all.length);
 });
 
-test("GAMES: Dress-Up then Color Me, relative hrefs that end in a slash, candy hex colours", () => {
-  assert.deepEqual(GAMES.map((g) => g.id), ["dress-up", "color-me"]);
-  assert.deepEqual(GAMES.map((g) => g.href), ["dress-up/", "color-me/"]);
+test("GAMES: Dress-Up, Color Me, then Story Time, relative hrefs that end in a slash, candy hex colours", () => {
+  assert.deepEqual(GAMES.map((g) => g.id), ["dress-up", "color-me", "story"]);
+  assert.deepEqual(GAMES.map((g) => g.href), ["dress-up/", "color-me/", "story/"]);
   for (const g of GAMES) {
     assert.match(g.color, /^#[0-9a-f]{6}$/i);
     assert.ok(typeof g.name === "string" && g.name.length > 0);

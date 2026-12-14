@@ -198,33 +198,44 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 
 .picker {
-  --b: min(46vh, 34vw);              /* bubble diameter, scales with the screen */
-  display: flex;
-  align-items: center;
+  --b: min(44vh, 25vw);              /* bubble diameter, scales with the screen */
+  display: grid;
+  grid-auto-flow: column;            /* landscape: 1 2 3 in a row */
   justify-content: center;
-  gap: clamp(28px, 8vw, 220px);
+  align-content: center;
+  align-items: start;
+  column-gap: clamp(20px, 5vw, 140px);
+  row-gap: clamp(8px, 2vh, 40px);
   min-height: 0;
   padding-bottom: clamp(6px, 3vh, 40px);
 }
 
-/* tall screens (phones in portrait): stack the bubbles */
+/* portrait: 1 and 2 side by side, 3 centred underneath */
+@media (max-aspect-ratio: 1/1) {
+  .picker {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, auto);
+  }
+  .picker .game:nth-child(3) { grid-column: 1 / -1; justify-self: center; }
+}
+/* tall screens (phones in portrait) */
 @media (max-aspect-ratio: 7/10) {
   .picker {
-    --b: min(28.5vh, 70vw, 360px);
-    flex-direction: column;
-    gap: clamp(10px, 2.6vh, 36px);
+    --b: min(calc(50vw - 24px), 27vh, 340px);
+    column-gap: 14px;
+    row-gap: clamp(6px, 1.6vh, 24px);
   }
 }
-/* tablets in portrait: side by side, a bit bigger */
+/* tablets in portrait */
 @media (min-aspect-ratio: 7/10) and (max-aspect-ratio: 1/1) {
-  .hub-top { padding-top: 4vh; }
-  .hub-logo { width: min(72vw, 560px); }
-  .picker { --b: min(42vw, 41vh, 400px); gap: clamp(24px, 5vw, 60px); padding-bottom: 8vh; }
+  .hub-top { padding-top: 3vh; }
+  .hub-logo { width: min(64vw, 500px); }
+  .picker { --b: min(40vw, 28vh); column-gap: clamp(24px, 6vw, 70px); }
 }
 /* very short landscape screens (phones on their side) */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .hub-logo { width: min(40vw, 260px, 36vh); }
-  .picker { --b: min(52vh, 30vw); }
+  .picker { --b: min(50vh, 24vw); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -280,6 +291,11 @@ html.splash-on .picker:not(.go) .game { scale: 0; }
     0 calc(var(--b) * .05) calc(var(--b) * .1) color-mix(in srgb, var(--c-deep) 32%, transparent),
     0 0 0 calc(var(--b) * .012) color-mix(in srgb, var(--c) 35%, #fff);
   transition: transform .22s var(--pg-bounce), box-shadow .3s ease;
+}
+
+/* Story Time: a calm night sky inside the bubble */
+.game-night .bubble {
+  background: radial-gradient(circle at 50% 40%, #7276dc 0 26%, #5257c2 55%, #3a3c9c 80%, #2c2c7c 100%);
 }
 
 /* iridescent rim */

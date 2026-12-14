@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="Pulijala Games">
   <meta name="theme-color" content="#ffe3f2">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="Pulijala Games: gentle, picture-only games for little ones. Dress up a doll or colour in a picture.">
+  <meta name="description" content="Pulijala Games: gentle, picture-only games for little ones. Dress up a doll, colour in a picture, or watch a bedtime story.">
   <title>Pulijala Games</title>
-  <meta name="claude:search" content="Pulijala Games is a small collection of gentle, picture-only games for young children, around five years old. Pick Dress-Up to dress a cartoon doll in candy-coloured outfits, or Color Me to colour in pictures with big crayons. Everything works offline in the browser on phones, tablets and computers, with no reading, ads or links out.">
+  <meta name="claude:search" content="Pulijala Games is a small collection of gentle, picture-only games for young children, around five years old. Pick Dress-Up to dress a cartoon doll in candy-coloured outfits, Color Me to colour in pictures with big crayons, or Story Time to watch a gentle animated bedtime story. Everything works offline in the browser on phones, tablets and computers, with no reading, ads or links out.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg viewBox='-4 -4 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='f-star' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3a6'/%3E%3Cstop offset='.55' stop-color='%23ffd23f'/%3E%3Cstop offset='1' stop-color='%23ffab1f'/%3E%3C/linearGradient%3E%3ClinearGradient id='f-crown' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb3d6'/%3E%3Cstop offset='1' stop-color='%23ff4f9a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg class='pg-m-body'%3E%3Cpath d='M60.0 23.0L74.7 49.8L104.7 55.5L83.8 77.7L87.6 108.0L60.0 95.0L32.4 108.0L36.2 77.7L15.3 55.5L45.3 49.8Z' fill='%23fff' stroke='%23fff' stroke-width='20' stroke-linejoin='round'/%3E%3Cpath d='M60.0 23.0L74.7 49.8L104.7 55.5L83.8 77.7L87.6 108.0L60.0 95.0L32.4 108.0L36.2 77.7L15.3 55.5L45.3 49.8Z' fill='url(%23f-star)' stroke='%23ffb423' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M38 48Q46 38 58 36' stroke='%23fffbe0' stroke-width='5' fill='none' stroke-linecap='round' opacity='.9'/%3E%3Cellipse cx='41' cy='80' rx='7' ry='4.5' fill='%23ff7fb4' opacity='.55'/%3E%3Cellipse cx='79' cy='80' rx='7' ry='4.5' fill='%23ff7fb4' opacity='.55'/%3E%3Cg class='pg-m-eye-l'%3E%3Cellipse cx='49' cy='69' rx='5' ry='6.6' fill='%235a2a66'/%3E%3Ccircle cx='50.8' cy='66.4' r='2' fill='%23fff'/%3E%3C/g%3E%3Cg class='pg-m-eye-r'%3E%3Cellipse cx='71' cy='69' rx='5' ry='6.6' fill='%235a2a66'/%3E%3Ccircle cx='72.8' cy='66.4' r='2' fill='%23fff'/%3E%3C/g%3E%3Cpath d='M51 80Q60 91 69 80Q60 84 51 80Z' fill='%23ff5f8f' stroke='%235a2a66' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/g%3E%3Cg class='pg-m-crown' transform='rotate(-14 60 22)'%3E%3Cpath d='M41 30L39 10L50 19L60 5L70 19L81 10L79 30Z' fill='%23fff' stroke='%23fff' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M41 30L39 10L50 19L60 5L70 19L81 10L79 30Z' fill='url(%23f-crown)' stroke='%23e8337f' stroke-width='2.6' stroke-linejoin='round'/%3E%3Crect x='40' y='26' width='40' height='7' rx='3.5' fill='%23ffd23f' stroke='%23e89a12' stroke-width='2'/%3E%3Ccircle cx='60' cy='17' r='3.4' fill='%237fe0ff' stroke='%23fff' stroke-width='1.4'/%3E%3Ccircle cx='39' cy='10' r='2.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='5' r='2.6' fill='%23ffd23f'/%3E%3Ccircle cx='81' cy='10' r='2.6' fill='%23ffd23f'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="shared/brand.css">
   <link rel="stylesheet" href="hub.css">
@@ -151,6 +151,55 @@
           <span class="badge" aria-hidden="true">2</span>
         </span>
         <span class="name" aria-hidden="true">Color Me</span>
+      </button>
+      <button type="button" class="game game-night" data-game="story" aria-label="Story Time" style="--c:#6f6fe0;--c-soft:#dcdcff;--c-deep:#4a46b8;--n:2">
+        <span class="bubble">
+          <span class="halo" aria-hidden="true"></span>
+          <svg class="art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="st-moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#ffc93c"/></linearGradient>
+              <linearGradient id="st-cap" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b69cff"/><stop offset="1" stop-color="#8a6dff"/></linearGradient>
+              <linearGradient id="st-cover" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#e2418a"/></linearGradient>
+              <radialGradient id="st-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff1a0" stop-opacity=".75"/><stop offset="1" stop-color="#fff1a0" stop-opacity="0"/></radialGradient>
+            </defs>
+            <circle cx="104" cy="76" r="60" fill="url(#st-glow)"/>
+            <!-- little cloud -->
+            <path d="M30 104Q30 92 42 92Q46 82 58 84Q68 80 72 92Q82 92 82 102Q82 108 74 108H36Q30 108 30 104Z" fill="#fff" opacity=".9"/>
+            <!-- crescent moon -->
+            <path d="M111 34A42 42 0 1 0 148 94A36 36 0 0 1 111 34Z" fill="url(#st-moon)" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M76 62Q72 78 80 94" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".7"/>
+            <!-- sleepy face -->
+            <path d="M80 74Q86 80 92 74" stroke="#5a2a66" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <ellipse cx="88" cy="88" rx="5" ry="3" fill="#ff9cc9" opacity=".7"/>
+            <path d="M90 100Q96 103 102 99" stroke="#5a2a66" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <!-- nightcap -->
+            <path d="M80 52Q90 22 122 18Q146 18 156 34Q142 30 130 42Q106 38 80 52Z" fill="url(#st-cap)" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M78 54Q102 38 132 42" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/>
+            <path d="M78 54Q102 38 132 42" stroke="#5a2a66" stroke-width="2" fill="none" stroke-linecap="round" opacity=".25"/>
+            <circle cx="158" cy="37" r="8" fill="#fff" stroke="#5a2a66" stroke-width="3.4"/>
+            <g fill="#ffd23f"><circle cx="104" cy="28" r="2.4"/><circle cx="122" cy="25" r="2.2"/><circle cx="114" cy="36" r="2"/><circle cx="138" cy="28" r="2"/></g>
+            <!-- dreamy trail from the book -->
+            <path d="M100 140Q78 124 92 112" stroke="#ffd23f" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 7"/>
+            <!-- open storybook -->
+            <path d="M22 152Q60 138 100 150Q140 138 178 152V176Q140 164 100 178Q60 164 22 176Z" fill="url(#st-cover)" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M30 146Q64 132 100 144V170Q64 158 30 170Z" fill="#fffaf0" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M170 146Q136 132 100 144V170Q136 158 170 170Z" fill="#fff4e0" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <g stroke="#c9b6ff" stroke-width="3" stroke-linecap="round" fill="none">
+              <path d="M44 148Q64 142 86 147"/><path d="M44 156Q64 150 86 155"/>
+              <path d="M114 147Q136 142 156 148"/><path d="M114 155Q136 150 156 156"/>
+            </g>
+            <!-- stars -->
+            <g class="art-twinkle">
+              <path d="M40 40Q42 48 50 50Q42 52 40 60Q38 52 30 50Q38 48 40 40Z" fill="#ffd23f"/>
+              <path d="M172 76Q173.6 82 180 84Q173.6 86 172 92Q170.4 86 164 84Q170.4 82 172 76Z" fill="#fff"/>
+              <path d="M150 116Q151.4 121 156 122Q151.4 123 150 128Q148.6 123 144 122Q148.6 121 150 116Z" fill="#ffd23f"/>
+              <path d="M66 118Q67.2 123 72 124Q67.2 125 66 130Q64.8 125 60 124Q64.8 123 66 118Z" fill="#c9b6ff"/>
+            </g>
+          </svg>
+          <span class="shine" aria-hidden="true"></span>
+          <span class="badge" aria-hidden="true">3</span>
+        </span>
+        <span class="name" aria-hidden="true">Story Time</span>
       </button>
     </main>
   </div>
