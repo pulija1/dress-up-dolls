@@ -143,6 +143,7 @@ function paintCharacter() {
   $('#doll-body', doll).innerHTML = c.body || '';
   paintedChar = c.id;
   doll.setAttribute('aria-label', c.name);
+  queueNameTag();
 }
 
 // A static mini doll (used in the looks panel and the "saved!" photo).
@@ -182,6 +183,29 @@ function syncFriends(animate = true) {
   if (animate && !reduceMotion()) { nameTag.classList.remove('swing'); void nameTag.offsetWidth; nameTag.classList.add('swing'); }
 }
 friendsEl.addEventListener('animationend', (e) => e.target.classList?.remove('bounce'));
+
+// The name tag hangs at the top-left of the stage. Wherever it would touch the doll (hair, a wide hat,
+// a big gown, a bag) it is hidden instead: nothing may ever cover what she is wearing.
+function placeNameTag() {
+  nameTag.classList.remove('is-off');
+  const t = nameTag.getBoundingClientRect();
+  if (!(t.width > 0)) return;
+  // Sample a grid over the tag (plus a small margin) and look for any painted part of the doll there.
+  const pad = 6, cols = 9, rows = 5;
+  let hit = false;
+  for (let i = 0; i <= cols && !hit; i++) {
+    for (let j = 0; j <= rows && !hit; j++) {
+      const x = t.left - pad + ((t.width + 2 * pad) * i) / cols;
+      const y = t.top - pad + ((t.height + 2 * pad) * j) / rows;
+      hit = document.elementsFromPoint(x, y).some((el) => el !== doll && doll.contains(el));
+    }
+  }
+  nameTag.classList.toggle('is-off', hit);
+}
+let tagFrame = 0;
+const queueNameTag = () => { cancelAnimationFrame(tagFrame); tagFrame = requestAnimationFrame(placeNameTag); };
+if (typeof ResizeObserver === 'function') new ResizeObserver(queueNameTag).observe(stage);
+window.addEventListener('resize', queueNameTag);
 nameTag.addEventListener('animationend', () => nameTag.classList.remove('swing'));
 
 let swap = null; // { anim, timer } of the running poof/twirl
@@ -229,6 +253,7 @@ function setCharacter(id, { animate = true, remember = true, sound = true } = {}
     if (swap?.anim !== anim) return;
     swap = null;
     paintCharacter();
+    queueNameTag();
     sparkleAt(cx, r.top + r.height * 0.14);
     playSound('tada');
   };
@@ -316,6 +341,7 @@ function renderWorn(worn) {
   }
   for (const b of $$('.cat-btn', categoriesEl)) b.classList.toggle('has-worn', !!worn[b.dataset.category]);
   app.classList.toggle('is-dressed', Object.keys(worn).length > 0);
+  queueNameTag();
 }
 doll.addEventListener('animationend', (e) => e.target.classList?.remove('is-new'));
 

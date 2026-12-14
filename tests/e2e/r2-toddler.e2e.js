@@ -411,9 +411,7 @@ test('dress-up: looks saved with different friends come back with the right frie
 });
 
 for (const vpName of ['smallPhone', 'phone']) {
-  test(`dress-up [${vpName}]: the friend's name tag does not hide her shoes`, {
-    todo: 'BUG (major): on phones the name tag (.name-tag, @container (max-width: 440px) rule in dress-up/style.css: bottom of the stage) is drawn on top of the doll\'s feet; on 360x640 it covers the shoes completely, on 390x844 about half. A child puts shoes on and cannot see them.',
-  }, async () => {
+  test(`dress-up [${vpName}]: the friend's name tag does not hide her shoes`, async () => {
     const { ctx, page } = await open('dress-up/', VIEWPORTS[vpName]);
     try {
       await dressUpReady(page);
@@ -576,7 +574,6 @@ test('color-me [smallPhone]: every region of every page can be tapped (hit-test 
 });
 
 test('color-me [smallPhone]: tiny details are at least 12 px across, so a small finger can hit them', {
-  todo: 'BUG (minor): on a 360px phone some regions are only 10-11 px across (page-party-cake candle-1/2 10px; belts on best-friends/fairy/princess-cape 11px; puppy nose/tongue/bow-knot 11px; mannequin spools 11px; boutique bag-1-clasp 11px). There is no zoom, so a child mostly paints the neighbour. Make them chunkier in color-me/js/pages.js.',
 }, async () => {
   const { ctx, page } = await open('color-me/', VIEWPORTS.smallPhone);
   try {
@@ -652,9 +649,7 @@ test('color-me: sloppy fingers: taps on the black lines, between shapes and near
   } finally { await ctx.close(); }
 });
 
-test('color-me: the white frame around the drawing (still on the paper) also paints, not a dead zone', {
-  todo: 'BUG (polish): #paper has a ~8px white border around the drawing on phones (paper 346px vs drawing 330px on 390x844). It looks like part of the picture, but taps there do nothing. Let the bg region extend to the paper edge, or forward paper taps to the nearest region (color-me/js/app.js pointerdown handler / style.css .paper padding).',
-}, async () => {
+test('color-me: the white frame around the drawing (still on the paper) also paints, not a dead zone', async () => {
   const { ctx, page } = await colourPage(VIEWPORTS.phone, 0);
   try {
     const p = await page.evaluate(() => {

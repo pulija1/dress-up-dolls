@@ -500,6 +500,7 @@ svg { -webkit-touch-callout: none; }
   50% { opacity: .55; filter: brightness(.9); }
 }
 .lights .bow {
+  display: none;           /* the space right above her head stays clear for tall hats */
   position: absolute;
   left: 50%;
   top: -4px;
@@ -554,26 +555,18 @@ svg { -webkit-touch-callout: none; }
 .spotlight::before { left: 22%; top: 34%; }
 .spotlight::after  { right: 20%; top: 52%; animation-delay: -1.5s; width: 16px; height: 16px; }
 
-/* the friend's name, on a little swing tag hanging from the lights (for grown-ups; decoration) */
+/* the friend's name on a little tag standing on the runway, bottom-left, beside her feet
+   (for grown-ups; decoration, drawn by CSS so there are no words in the DOM) */
 .name-tag {
   position: absolute;
   left: calc(clamp(14px, 11cqw, 96px) + 6px);
-  top: calc(clamp(14px, 4.4cqh, 34px) + clamp(22px, 7cqh, 60px));
+  bottom: 4cqh;
   z-index: 1;
   pointer-events: none;
-  transform-origin: 50% -14px;
-  transform: rotate(-5deg);
+  transform-origin: 50% 100%;
+  transform: rotate(-4deg);
 }
 .name-tag:not([data-name]) { display: none; }
-.name-tag::before {      /* the string */
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -16px;
-  width: 2px;
-  height: 18px;
-  background: #d7a6cf;
-}
 .name-tag::after {
   content: attr(data-name);
   display: block;
@@ -597,25 +590,9 @@ svg { -webkit-touch-callout: none; }
   80% { transform: rotate(3deg); }
   100% { transform: rotate(-5deg); }
 }
-/* narrow stages: the tag sits on the front of the podium instead, clear of her hair */
-@container (max-width: 440px) {
-  .name-tag {
-    left: 50%;
-    top: auto;
-    bottom: max(2px, .6cqh);
-    translate: -50% 0;
-    transform: none;
-    transform-origin: 50% 50%;
-  }
-  .name-tag::before { display: none; }
-  .name-tag::after { font-size: 13px; padding: .26em .8em .3em 1.45em; }
-  .name-tag.swing { animation-name: tagPop; }
-  @keyframes tagPop {
-    0% { transform: scale(.5); opacity: 0; }
-    50% { transform: scale(1.15); opacity: 1; }
-    100% { transform: none; }
-  }
-}
+/* main.js hides the tag (.is-off) wherever it would touch the doll, her hair or anything she wears,
+   e.g. on narrow phone stages, where the friend faces show who is on stage anyway. */
+.name-tag.is-off { display: none; }
 @container (max-width: 150px) { .name-tag { display: none; } }
 
 .doll-frame {
@@ -646,18 +623,6 @@ svg { -webkit-touch-callout: none; }
   box-shadow: 0 0 0 3px rgba(255, 255, 255, .9), 0 14px 34px rgba(170, 100, 170, .2), inset 0 0 18px rgba(200, 150, 220, .25);
   transition: background .5s ease;
 }
-.mirror::before {        /* a heart crest on top of the arch */
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: calc(-1 * clamp(14px, 3.4cqh, 26px));
-  width: clamp(24px, 6cqh, 46px);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 43S4 31 4 17.5C4 10.5 9.4 5 16 5c3.6 0 6.5 1.8 8 4.6C25.5 6.8 28.4 5 32 5c6.6 0 12 5.5 12 12.5C44 31 24 43 24 43z' fill='%23ffd166' stroke='%23fff' stroke-width='3.5'/%3E%3Cpath d='M24 34s-9-5.6-9-12c0-3 2.3-5.4 5.1-5.4 1.7 0 3.1.8 3.9 2.2.8-1.4 2.2-2.2 3.9-2.2 2.8 0 5.1 2.4 5.1 5.4 0 6.4-9 12-9 12z' fill='%23ff5fa2'/%3E%3C/svg%3E");
-  filter: drop-shadow(0 3px 3px rgba(150, 90, 40, .25));
-}
-
 .podium {
   position: absolute;
   left: 50%;
