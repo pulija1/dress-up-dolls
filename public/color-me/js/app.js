@@ -230,6 +230,7 @@ palette.addEventListener('click', (e) => {
   if (!b || !palette.contains(b)) return;
   selected = b.dataset.fill;
   syncPalette();
+  safe(() => b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }));
   sound(SPECIAL_FILLS.has(selected) ? 'pick' : 'click');
   if (!reduced()) safe(() => b.animate([
     { transform: 'translateY(-6px) scale(1.12) rotate(0deg)' },
@@ -555,12 +556,40 @@ function paintAt(el, x, y) {
   sound(SPECIAL_FILLS.has(fill) ? 'drop' : 'pop');
 }
 
-pageSvg.addEventListener('pointerdown', (e) => {
+/** The region under a viewport point; taps on the paper's white frame, the very edge, or a gap are
+ *  clamped into the drawing and nudged around until they land on a region. */
+function regionNear(x, y) {
+  const r = pageSvg.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  const cx = Math.min(r.right - 2, Math.max(r.left + 2, x));
+  const cy = Math.min(r.bottom - 2, Math.max(r.top + 2, y));
+  const hitAt = (px, py) => {
+    if (px < r.left + 1 || px > r.right - 1 || py < r.top + 1 || py > r.bottom - 1) return null;
+    const hit = document.elementFromPoint(px, py);
+    const el = hit && hit.closest ? hit.closest('[data-region]') : null;
+    return el && regionsG.contains(el) ? el : null;
+  };
+  let el = hitAt(cx, cy);
+  for (let d = 3; !el && d <= 24; d += 3) {
+    for (let k = 0; k < 8 && !el; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      el = hitAt(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+    }
+  }
+  return el ? { el, x: cx, y: cy } : null;
+}
+
+paper.addEventListener('pointerdown', (e) => {
   if (e.button > 0) return;
-  const el = e.target && e.target.closest ? e.target.closest('[data-region]') : null;
-  if (!el || !regionsG.contains(el)) return;
+  let el = e.target && e.target.closest ? e.target.closest('[data-region]') : null;
+  let x = e.clientX, y = e.clientY;
+  if (!el || !regionsG.contains(el)) {
+    const near = regionNear(x, y);
+    if (!near) return;
+    ({ el, x, y } = near);
+  }
   e.preventDefault();
-  paintAt(el, e.clientX, e.clientY);
+  paintAt(el, x, y);
 });
 
 /* ------------------------------------------------------------------ */

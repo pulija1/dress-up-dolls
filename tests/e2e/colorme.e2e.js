@@ -405,3 +405,36 @@ test('reduced motion: still fills, magic is instant, no errors', async () => {
   noErrors(page);
   await ctx.close();
 });
+
+test('phone: a tap on the white paper frame or the very edge still paints; the selected crayon ring is never clipped', async () => {
+  const { ctx, page } = await play({ width: 390, height: 844 });
+  await openPage(page);
+  await pick(page, 'red');
+  const pts = await page.evaluate(() => {
+    const p = document.querySelector('#paper').getBoundingClientRect();
+    const s = document.querySelector('#page').getBoundingClientRect();
+    return [
+      { x: p.left + (s.left - p.left) / 2, y: p.top + p.height / 2 },     // left frame
+      { x: p.right - (p.right - s.right) / 2, y: p.top + p.height / 3 },  // right frame
+      { x: s.left + 1, y: s.bottom - 1 },                                   // very corner of the drawing
+    ];
+  });
+  for (const [i, pt] of pts.entries()) {
+    await pick(page, ['red', 'blue', 'green'][i]);
+    const before = JSON.stringify(await saved(page, PAGES[0].id));
+    await page.touchscreen.tap(pt.x, pt.y);
+    assert.notEqual(JSON.stringify(await saved(page, PAGES[0].id)), before, `tap ${i} on the frame/edge painted`);
+  }
+  for (const id of ['pink', 'black', 'stars']) {
+    await page.locator(`#palette .swatch[data-color="${id}"]`).click();
+    await page.waitForTimeout(700); // smooth scroll + lift
+    const m = await page.evaluate((cid) => {
+      const w = document.querySelector('.palette-wrap').getBoundingClientRect();
+      const b = document.querySelector(`#palette .swatch[data-color="${cid}"]`).getBoundingClientRect();
+      return { wl: w.left, wr: w.right, bl: b.left, br: b.right };
+    }, id);
+    assert.ok(m.bl - 8 >= m.wl + 6 && m.br + 8 <= m.wr - 6, `${id} ring fully visible (${JSON.stringify(m)})`);
+  }
+  noErrors(page);
+  await ctx.close();
+});

@@ -414,15 +414,16 @@ body.is-celebrating .colour { pointer-events: none; }
   scrollbar-width: none;
   margin: 0 calc(var(--pad) * -1);
   padding: 16px var(--pad) 6px;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--pad), #000 calc(100% - var(--pad)), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 var(--pad), #000 calc(100% - var(--pad)), transparent 100%);
+  scroll-padding-inline: calc(var(--pad) + 16px);  /* a crayon scrolled to the edge keeps its whole ring */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
 }
 .palette-wrap::-webkit-scrollbar { display: none; }
 .palette {
   display: flex;
   gap: clamp(6px, 1.2vmin, 12px);
   width: max-content;
-  padding: 0 4px;
+  padding: 0 16px;   /* room for the selected crayon's lift + ring at both ends */
 }
 .palette-sep {
   flex: none;
