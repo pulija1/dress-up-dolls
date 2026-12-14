@@ -117,3 +117,65 @@ drag.js dispatches `CustomEvent`s on `document`: `dressup:pick` (detail {itemId}
 - No failure states, no timers, no scores, no ads, no links out, no text input, nothing scary or loud.
 - Drag never scrolls or zooms the page; no long-press menus or text selection.
 - Honors `prefers-reduced-motion`. Light, candy colours.
+
+---
+
+# Part 2: Pulijala Games (round 2)
+
+The repo is now a small games collection. GitHub Pages serves `public/`:
+
+```
+public/index.html          hub: "Pulijala Games" splash + game picker      (HUB)
+public/hub.css, hub.js                                                     (HUB)
+public/shared/brand.css    shared look: tokens, fonts, .home-btn            (HUB)
+public/shared/brand.js     export LOGO_SVG (string), HOME_ICON_SVG          (HUB)
+public/dress-up/...        game 1, everything from Part 1 moved here (paths inside unchanged)
+public/color-me/index.html, style.css, js/app.js                           (COLOR-APP)
+public/color-me/js/pages.js                                                (COLOR-ART)
+```
+
+Banned names now also include Bluey and Bingo (and anything Disney, Mattel, BBC/Ludo). No drawing may look like
+any known character, whatever its name or colours. Everything is original.
+
+## Hub (`public/index.html`)
+- Opens with a short (≤ 2.5 s, skippable by any tap) animated splash of the **Pulijala Games** logo, then the picker.
+  Logo: an original wordmark "Pulijala Games" with a playful mark (e.g. a smiling star/heart/game-pad mascot), candy colours.
+- Picker: big round "bubble" buttons in order: **1. Dress-Up** (`<button class="game" data-game="dress-up">`) and
+  **2. Color Me** (`data-game="color-me"`). Each circle shows a picture (inline SVG). A tap goes to `dress-up/` or `color-me/`.
+  Name under each circle for grown-ups. No reading needed.
+- The splash is shown once per browser session (sessionStorage `pulijala.splashSeen`, try/catch); returning from a game skips it.
+
+## Getting home from a game
+Each game has `<button id="btn-home" class="home-btn" aria-label="Home">` (house icon, HOME_ICON_SVG) top-left that does
+`location.href = '../'`. Use a button, not `<a href>`. Each game links `../shared/brand.css` (or `../../shared` from js).
+
+## Dress-Up round 2
+- `catalog.js` (DRESS-ART): 5 more items in every category (19 dresses, 12 hats, 11 sunglasses, 11 necklaces, 12 shoes,
+  10 bags). Same rules and anchors as Part 1. `DOLL` stays exported (the first friend).
+- `characters.js` (FRIENDS-ART, new):
+  ```js
+  export const CHARACTERS = [ { id: "rosie", name: "Rosie", back, body, swatch: "#f6d2b8", hair: "#f2c14e" }, ...3 total ];
+  export const DEFAULT_CHARACTER = "rosie";
+  ```
+  The first entry re-uses `DOLL` from catalog.js. Two new ORIGINAL friends with EXACTLY the same body outline and
+  anchors (every outfit fits all three), different skin tones, hair styles and colours, eye colours. Hair must leave
+  the hat zone (above y≈40) and the eye zone clear in the same way as the first doll.
+- UI (DRESS-UI): `main.js`, `index.html`, `style.css`, and now also `storage.js` if needed. A "pick your friend" control
+  (`#friends`, buttons `.friend-btn[data-character]` showing each face) swaps `#doll-back`/`#doll-body`; the outfit stays on.
+  Selected friend saved in localStorage `dressup.v1.character`. Plus a home button and an overall UI upgrade.
+
+## Color Me (game 2)
+- `pages.js` (COLOR-ART):
+  ```js
+  export const PAGES = [ { id: "page-castle", name: "Ice Castle", viewBox: "0 0 600 600",
+      regions: "<svg fragment: closed shapes, each <path|circle|ellipse|rect|polygon class=\"region\" data-region=\"<id>\" fill=\"#fff\"/>>",
+      lines:   "<svg fragment: the black outlines, drawn ON TOP, no fills>",
+      sample:  { "<region id>": "#hex", ... } },   // a nice finished colouring, for the gallery thumbnail
+    ... 15 pages ];
+  ```
+  Region ids unique within a page. Regions tile the drawing (including a background region `bg`) so every tap
+  inside the picture hits exactly one region. Lines: dark (#3b2a4a-ish), 4–6 units, round caps/joins.
+- `app.js` (COLOR-APP): gallery of pages → colouring screen. Tap a region to fill it with the selected colour
+  (`data-region` → `fill`). Palette of 16–20 big crayon colours + special fills (rainbow gradient, glitter pattern,
+  stripes/dots). Undo, clear, "all done!" celebration, progress saved per page in localStorage `colorme.v1.<pageId>`.
+  Sounds/sparkles: `import { playSound, sparkleAt, setMuted, isMuted } from '../../dress-up/js/fx.js'`.

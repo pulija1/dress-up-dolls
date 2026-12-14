@@ -1,10 +1,10 @@
-// TEST-15: catalog data integrity (public/js/catalog.js) and the repo-wide "no trademarks" rule.
+// TEST-15: catalog data integrity (public/dress-up/js/catalog.js) and the repo-wide "no trademarks" rule.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DOLL, CATEGORIES, ITEMS, LAYER_ORDER } from "../public/js/catalog.js";
+import { DOLL, CATEGORIES, ITEMS, LAYER_ORDER } from "../public/dress-up/js/catalog.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -182,7 +182,7 @@ test("thumbs are 4 finite numbers with positive size, roughly square, inside the
 
 // Stored rot13 so this file itself never spells them out.
 const rot13 = (s) => s.replace(/[a-z]/gi, (c) => String.fromCharCode(((c.toLowerCase().charCodeAt(0) - 97 + 13) % 26) + (c <= "Z" ? 65 : 97)));
-const BANNED = ["Oneovr", "Ryfn", "Naan", "Qvfarl", "Sebmra", "Nevry", "Oryyr", "Zbnan", "Enchamry", "Pvaqreryyn", "Nheben", "Wnfzvar", "Znggry"].map(rot13);
+const BANNED = ["Oneovr", "Ryfn", "Naan", "Qvfarl", "Sebmra", "Nevry", "Oryyr", "Zbnan", "Enchamry", "Pvaqreryyn", "Nheben", "Wnfzvar", "Znggry", "Oyhrl", "Ovatb"].map(rot13);
 const BANNED_RE = new RegExp(`\\b(${BANNED.join("|")})\\b`, "i");
 
 function* walk(dir) {

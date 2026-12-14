@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createStorage } from "../public/js/storage.js";
+import { createStorage } from "../public/dress-up/js/storage.js";
 
 // A localStorage look-alike backed by a Map.
 function fakeLocalStorage() {

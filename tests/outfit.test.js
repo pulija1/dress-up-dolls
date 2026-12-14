@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOutfit, randomOutfit } from "../public/js/outfit.js";
-import * as catalog from "../public/js/catalog.js";
+import { createOutfit, randomOutfit } from "../public/dress-up/js/outfit.js";
+import * as catalog from "../public/dress-up/js/catalog.js";
 
 const ITEMS = [
   { id: "dress-a", category: "dresses", name: "A" },

@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import {
   isInsideRect, expandRect, thumbToScreenRect, pxPerUnit, ghostSize, passedThreshold, ghostTransform,
   DRAG_THRESHOLD_PX, TAP_MAX_MS, DOLL_HIT_GROW, MIN_GHOST_PX, handlesKeyboard, initDrag,
-} from "../public/js/drag.js";
+} from "../public/dress-up/js/drag.js";
 import {
   seededRandom, isFullOutfit, sparkleParticles, particleKeyframes, confettiPieces, noteFreq,
   soundRecipe, recipeDuration, prefersReducedMotion, SOUND_NAMES, MUTE_KEY, CANDY, DEFAULT_CATEGORIES,
   playSound, setMuted, isMuted, sparkleAt, poofAt, confetti, shimmerAt, initFx,
-} from "../public/js/fx.js";
-import { CATEGORIES } from "../public/js/catalog.js";
+} from "../public/dress-up/js/fx.js";
+import { CATEGORIES } from "../public/dress-up/js/catalog.js";
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 

@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { CATEGORIES, ITEMS } from '../../public/js/catalog.js';
+import { CATEGORIES, ITEMS } from '../../public/dress-up/js/catalog.js';
 import {
   startServer, VIEWPORTS, touchContext, openGame, wornFlat, worn, center, tapEl, tap, touch,
   touchDrag, noGhosts, selectCategory, dollBox, dollPoint, shot,

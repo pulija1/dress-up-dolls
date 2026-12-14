@@ -1,9 +1,9 @@
 // TEST-15: extra edge cases for outfit.js against the real catalog (BACKEND owns outfit.test.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOutfit, randomOutfit } from "../public/js/outfit.js";
-import { ITEMS, CATEGORIES } from "../public/js/catalog.js";
-import { seededRandom } from "../public/js/fx.js";
+import { createOutfit, randomOutfit } from "../public/dress-up/js/outfit.js";
+import { ITEMS, CATEGORIES } from "../public/dress-up/js/catalog.js";
+import { seededRandom } from "../public/dress-up/js/fx.js";
 
 test("load ignores prototype-ish and inherited keys, and non-object input", () => {
   const o = createOutfit();

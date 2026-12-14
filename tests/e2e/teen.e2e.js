@@ -12,7 +12,7 @@ import { join, extname, normalize, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
-const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public");
+const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public", "dress-up");
 const SHOTS = "/tmp/test15";
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
