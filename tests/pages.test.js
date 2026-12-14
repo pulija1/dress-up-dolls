@@ -81,6 +81,41 @@ test('every region is a white closed shape with a unique data-region id', () => 
   }
 });
 
+// Smallest side of a region's bounding box in page units (control points included, so slightly generous).
+function minSide(tag, attrs) {
+  const a = (k) => { const m = new RegExp(`\\s${k}="([^"]+)"`).exec(' ' + attrs); return m ? m[1] : null; };
+  const sc = /scale\((-?[\d.]+)/.exec(attrs);
+  const k = sc ? Math.abs(Number(sc[1])) : 1;
+  if (tag === 'circle') return 2 * Number(a('r')) * k;
+  if (tag === 'ellipse') return 2 * Math.min(Number(a('rx')), Number(a('ry'))) * k;
+  if (tag === 'rect') return Math.min(Number(a('width')), Number(a('height'))) * k;
+  const pts = [];
+  if (tag === 'polygon') {
+    const v = a('points').split(/[\s,]+/).map(Number);
+    for (let i = 0; i < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+  } else {
+    for (const seg of a('d').matchAll(/([MLCQAZ])([^MLCQAZ]*)/g)) {
+      const v = (seg[2].match(/-?\d*\.?\d+/g) || []).map(Number);
+      if (seg[1] === 'A') { for (let i = 0; i + 6 < v.length; i += 7) pts.push([v[i + 5], v[i + 6]], [v[i + 5], v[i + 6] - v[i + 1]]); }
+      else for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+    }
+  }
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * k;
+}
+
+test('every region is chunky enough for a small finger (at least 26 units across)', () => {
+  const tiny = [];
+  for (const p of PAGES) {
+    for (const { tag, attrs } of regionTags(p)) {
+      assert.ok(!/[a-z]/.test((/\sd="([^"]+)"/.exec(' ' + attrs) || [, ''])[1]), `${p.id}: absolute path commands only`);
+      const v = minSide(tag, attrs);
+      if (!(v >= 26)) tiny.push(`${p.id}#${/data-region="([^"]+)"/.exec(attrs)[1]}:${Math.round(v)}`);
+    }
+  }
+  assert.deepEqual(tiny, []);
+});
+
 test('every region has a sample colour and vice versa', () => {
   for (const p of PAGES) {
     const ids = regionIds(p).sort();
