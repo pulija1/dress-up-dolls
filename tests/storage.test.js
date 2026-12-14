@@ -228,3 +228,71 @@ test("other apps' keys on the same origin are left alone", () => {
   assert.equal(ls.getItem("familyMealPlanner.v1"), "keep");
   assert.deepEqual([...ls.map.keys()].sort(), ["dressup.v1.current", "dressup.v1.looks", "familyMealPlanner.v1"]);
 });
+
+/* ---------- round 2: the chosen friend (dressup.v1.character) and looks that remember her ---------- */
+
+test("saveCharacter / loadCharacter round trip under dressup.v1.character", () => {
+  const ls = fakeLocalStorage();
+  const s = createStorage(ls);
+  assert.equal(s.loadCharacter(), null);
+  assert.equal(s.saveCharacter("rosie"), true);
+  assert.equal(s.loadCharacter(), "rosie");
+  assert.equal(ls.map.get("dressup.v1.character"), "rosie");
+  assert.equal(createStorage(ls).loadCharacter(), "rosie"); // after a reload
+  s.saveCharacter("friend-two");
+  assert.equal(s.loadCharacter(), "friend-two");
+});
+
+test("saveCharacter ignores junk and never throws; loadCharacter ignores junk", () => {
+  const ls = fakeLocalStorage();
+  const s = createStorage(ls);
+  for (const bad of [undefined, null, "", 3, {}, [], "x".repeat(500)]) {
+    assert.doesNotThrow(() => s.saveCharacter(bad));
+    assert.equal(s.saveCharacter(bad), false);
+  }
+  assert.equal(s.loadCharacter(), null);
+  ls.setItem("dressup.v1.character", "x".repeat(500));
+  assert.equal(createStorage(ls).loadCharacter(), null);
+});
+
+test("character survives quota errors and blocked storage (memory fallback)", () => {
+  const q = createStorage(quotaLocalStorage({ "dressup.v1.character": "rosie" }));
+  assert.equal(q.loadCharacter(), "rosie");
+  assert.equal(q.saveCharacter("friend-two"), true);
+  assert.equal(q.loadCharacter(), "friend-two");
+  const sec = createStorage(securityLocalStorage());
+  assert.equal(sec.loadCharacter(), null);
+  assert.equal(sec.saveCharacter("rosie"), true);
+  assert.equal(sec.loadCharacter(), "rosie");
+});
+
+test("saveLook remembers the friend; old looks without one still load", () => {
+  const ls = fakeLocalStorage();
+  ls.setItem("dressup.v1.looks", JSON.stringify([{ id: "old", worn: B, savedAt: "2026-01-01T00:00:00.000Z" }]));
+  const s = createStorage(ls);
+  const look = s.saveLook(A, "friend-two");
+  assert.equal(look.character, "friend-two");
+  const looks = s.listLooks();
+  assert.equal(looks[0].character, "friend-two");
+  assert.deepEqual(looks[0].worn, A);
+  assert.deepEqual(looks[1], { id: "old", worn: B, savedAt: "2026-01-01T00:00:00.000Z" });
+  assert.equal("character" in looks[1], false);
+  // without a friend: no character key at all
+  assert.equal("character" in s.saveLook(B), false);
+});
+
+test("the same outfit on another friend is a new look; on the same friend it is not", () => {
+  const s = createStorage(fakeLocalStorage());
+  const a = s.saveLook(A, "rosie");
+  assert.equal(s.saveLook({ ...A }, "rosie").id, a.id);
+  const b = s.saveLook(A, "friend-two");
+  assert.notEqual(b.id, a.id);
+  assert.equal(s.listLooks().length, 2);
+  assert.equal(s.saveLook(A).id === b.id, false, "no friend vs a friend differ too");
+});
+
+test("a junk character on a saved look is dropped, the look is kept", () => {
+  const ls = fakeLocalStorage();
+  ls.setItem("dressup.v1.looks", JSON.stringify([{ id: "j", worn: A, savedAt: "", character: 42 }]));
+  assert.deepEqual(createStorage(ls).listLooks(), [{ id: "j", worn: A, savedAt: "" }]);
+});

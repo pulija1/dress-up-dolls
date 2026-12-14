@@ -1,12 +1,14 @@
 // Boot code: builds the doll, category bar and tray, and wires the modules together.
-// Owner: FE-1 (layout). See docs/CONTRACT.md.
+// Owner: DRESS-UI (was FE-1). See docs/CONTRACT.md (Parts 1 and 2).
 import { DOLL, CATEGORIES, ITEMS, LAYER_ORDER } from './catalog.js';
 
 // The other modules are loaded defensively: while teammates are still building them they may be
 // empty placeholders (or briefly broken). The page must still work, so every call is guarded.
 const load = (path) => import(path).catch((err) => { console.warn(`[dress-up] ${path} not ready:`, err); return {}; });
-const [outfitMod, storageMod, dragMod, fxMod] = await Promise.all([
+// characters.js (the friends) is optional: without it there is just one friend, the catalog's DOLL.
+const [outfitMod, storageMod, dragMod, fxMod, charMod] = await Promise.all([
   load('./outfit.js'), load('./storage.js'), load('./drag.js'), load('./fx.js'),
+  import('./characters.js').catch(() => ({})),
 ]);
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -18,6 +20,31 @@ const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 const ITEM_BY_ID = new Map(ITEMS.map((it) => [it.id, it]));
 const CAT_BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+/* ---------- friends (characters) ---------- */
+
+const FALLBACK_CHARACTERS = [{ id: 'rosie', name: 'Rosie', back: DOLL.back, body: DOLL.body }];
+const CHARACTERS = (() => {
+  const list = Array.isArray(charMod.CHARACTERS) ? charMod.CHARACTERS : [];
+  const seen = new Set();
+  const ok = list.filter((c) => c && typeof c.id === 'string' && /^[a-z0-9][a-z0-9-]*$/i.test(c.id) && !seen.has(c.id)
+    && typeof c.body === 'string' && c.body && seen.add(c.id))
+    .map((c) => ({ ...c, name: typeof c.name === 'string' && c.name ? c.name : c.id, back: typeof c.back === 'string' ? c.back : '' }));
+  return ok.length ? ok : FALLBACK_CHARACTERS;
+})();
+const CHAR_BY_ID = new Map(CHARACTERS.map((c) => [c.id, c]));
+
+// The same art can be on screen several times (doll, face buttons, saved looks). Give every copy except
+// the doll its own ids so gradients and clips always point at the right friend's definitions.
+let scopeSeq = 0;
+function scopeIds(svg, prefix = `s${++scopeSeq}-`) {
+  const ids = new Set([...String(svg).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  if (!ids.size) return svg;
+  return String(svg)
+    .replace(/(\s)id="([^"]+)"/g, (m, sp, id) => `${sp}id="${prefix}${id}"`)
+    .replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => (ids.has(id) ? `url(#${prefix}${id})` : m))
+    .replace(/((?:xlink:)?href)="#([^"]+)"/g, (m, attr, id) => (ids.has(id) ? `${attr}="#${prefix}${id}"` : m));
+}
 
 /* ---------- tiny fallbacks (used only while the real modules are missing) ---------- */
 
@@ -51,13 +78,15 @@ function fallbackOutfit(items) {
 }
 
 function fallbackStorage() {
-  let current = null; let looks = [];
+  let current = null; let looks = []; let character = null;
   return {
     saveCurrent(w) { current = { ...w }; },
     loadCurrent: () => current,
     listLooks: () => looks.slice(),
-    saveLook(w) { const look = { id: `look-${Date.now()}`, worn: { ...w }, savedAt: Date.now() }; looks = [look, ...looks].slice(0, 8); return look; },
+    saveLook(w, who) { const look = { id: `look-${Date.now()}`, worn: { ...w }, savedAt: Date.now(), character: who }; looks = [look, ...looks].slice(0, 8); return look; },
     deleteLook(id) { looks = looks.filter((l) => l.id !== id); },
+    saveCharacter(id) { character = id; return true; },
+    loadCharacter: () => character,
   };
 }
 
@@ -78,6 +107,13 @@ const tray = $('#tray');
 const looksPanel = $('#looks-panel');
 const looksGrid = $('#looks-grid');
 const btnSound = $('#btn-sound');
+const friendsEl = $('#friends');
+const nameTag = $('.name-tag');
+
+const savedChar = safe(() => storage.loadCharacter?.());
+let currentChar = [savedChar, charMod.DEFAULT_CHARACTER].find((id) => CHAR_BY_ID.has(id)) || CHARACTERS[0].id;
+let paintedChar = null;
+const charOf = (id) => CHAR_BY_ID.get(id) || CHAR_BY_ID.get(currentChar) || CHARACTERS[0];
 
 // Colour helpers: catalog colours are hex; we derive soft tints for backgrounds.
 function hexToRgb(hex) {
@@ -93,15 +129,117 @@ const colorVars = (hex) => `--c:${hex};--c-soft:${tint(hex, 0.82)};--c-mid:${tin
 // Doll: back hair, body, then one slot per layer (back to front). Exactly per the DOM contract.
 function buildDoll() {
   doll.setAttribute('viewBox', DOLL.viewBox || '0 0 300 600');
-  doll.innerHTML = `<g id="doll-back">${DOLL.back || ''}</g><g id="doll-body">${DOLL.body || ''}</g>`
+  doll.innerHTML = '<g id="doll-back"></g><g id="doll-body"></g>'
     + LAYER_ORDER.map((cat) => `<g class="slot" data-slot="${esc(cat)}"></g>`).join('');
+  paintCharacter();
+}
+
+// Put the current friend's hair and body into the doll. The outfit slots are left alone, so she keeps
+// everything on.
+function paintCharacter() {
+  if (paintedChar === currentChar) return;
+  const c = charOf(currentChar);
+  $('#doll-back', doll).innerHTML = c.back || '';
+  $('#doll-body', doll).innerHTML = c.body || '';
+  paintedChar = c.id;
+  doll.setAttribute('aria-label', c.name);
 }
 
 // A static mini doll (used in the looks panel and the "saved!" photo).
-function miniDollSvg(worn) {
+function miniDollSvg(worn, charId = currentChar) {
+  const c = charOf(charId);
   const layers = LAYER_ORDER.map((cat) => { const it = ITEM_BY_ID.get(worn?.[cat]); return it ? it.svg : ''; }).join('');
-  return `<svg class="mini-doll" viewBox="${esc(DOLL.viewBox || '0 0 300 600')}" aria-hidden="true" focusable="false">${DOLL.back || ''}${DOLL.body || ''}${layers}</svg>`;
+  return `<svg class="mini-doll" viewBox="${esc(DOLL.viewBox || '0 0 300 600')}" aria-hidden="true" focusable="false">${scopeIds((c.back || '') + (c.body || ''))}${layers}</svg>`;
 }
+
+/* ---------- pick your friend ---------- */
+
+const FACE_VIEWBOX = '84 26 132 132'; // the head and hair, a little room around it
+
+function buildFriends() {
+  if (CHARACTERS.length < 2) { friendsEl.hidden = true; friendsEl.innerHTML = ''; app.classList.add('solo'); return; }
+  friendsEl.innerHTML = CHARACTERS.map((c) => {
+    const vars = [c.swatch && `--swatch:${c.swatch}`, c.hair && `--hair:${c.hair}`].filter(Boolean).join(';');
+    return `<button type="button" class="friend-btn" id="friend-${esc(c.id)}" data-character="${esc(c.id)}" aria-pressed="false" aria-label="${esc(c.name)}" title="${esc(c.name)}"${vars ? ` style="${esc(vars)}"` : ''}>
+      <svg class="friend-face" viewBox="${FACE_VIEWBOX}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${scopeIds((c.back || '') + (c.body || ''), `face-${c.id}-`)}</svg>
+    </button>`;
+  }).join('');
+  friendsEl.hidden = false;
+  app.classList.remove('solo');
+  syncFriends(false);
+}
+
+function syncFriends(animate = true) {
+  const c = charOf(currentChar);
+  for (const b of $$('.friend-btn', friendsEl)) {
+    const on = b.dataset.character === c.id;
+    b.setAttribute('aria-pressed', String(on));
+    if (on && animate && !reduceMotion()) { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
+  }
+  nameTag.dataset.name = c.name;
+  app.dataset.character = c.id;
+  if (c.swatch) app.style.setProperty('--friend', c.swatch); else app.style.removeProperty('--friend');
+  if (animate && !reduceMotion()) { nameTag.classList.remove('swing'); void nameTag.offsetWidth; nameTag.classList.add('swing'); }
+}
+friendsEl.addEventListener('animationend', (e) => e.target.classList?.remove('bounce'));
+nameTag.addEventListener('animationend', () => nameTag.classList.remove('swing'));
+
+let swap = null; // { anim, timer } of the running poof/twirl
+function setCharacter(id, { animate = true, remember = true, sound = true } = {}) {
+  if (!CHAR_BY_ID.has(id)) return false;
+  if (id === currentChar) {
+    if (animate && sound) playSound('pop');
+    return false;
+  }
+  currentChar = id;
+  if (remember) safe(() => storage.saveCharacter?.(id));
+  syncFriends(animate);
+  if (swap) { clearTimeout(swap.timer); safe(() => swap.anim?.cancel()); swap = null; }
+  if (!animate || reduceMotion() || typeof doll.animate !== 'function') {
+    paintCharacter();
+    if (animate) { const r = doll.getBoundingClientRect(); sparkleAt(r.left + r.width / 2, r.top + r.height * 0.16); }
+    if (sound) playSound('tada');
+    return true;
+  }
+  // Poof! The doll spins into a little cloud, the new friend twirls out of it, outfit and all.
+  if (sound) playSound('pick');
+  const r = doll.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const poof = fn(fxMod, 'poofAt');
+  // Only the doll spins (the mirror and podium stay put). transform-box keeps the spin around her middle.
+  const anim = doll.animate([
+    { transform: 'none' },
+    { transform: 'translateY(-2%) scale(.94, 1.03) rotate(-3deg)', offset: 0.18 },
+    { transform: 'translateY(-4%) scale(.04, 1.05)', filter: 'brightness(1.6)', offset: 0.45 },
+    { transform: 'translateY(-4%) scale(-.6, 1.04)', filter: 'brightness(1.25)', offset: 0.62 },
+    { transform: 'translateY(-1%) scale(1.06, .97) rotate(2deg)', offset: 0.82 },
+    { transform: 'none' },
+  ], { duration: 820, easing: 'cubic-bezier(.4,0,.3,1)' });
+  const timer = setTimeout(() => {
+    paintCharacter();
+    if (poof) {
+      safe(poof, cx, r.top + r.height * 0.18, { count: 8 });
+      safe(poof, cx, r.top + r.height * 0.5, { count: 9 });
+      safe(poof, cx, r.top + r.height * 0.82, { count: 7 });
+    }
+    playSound('pop');
+  }, 360);
+  swap = { anim, timer };
+  anim.onfinish = () => {
+    if (swap?.anim !== anim) return;
+    swap = null;
+    paintCharacter();
+    sparkleAt(cx, r.top + r.height * 0.14);
+    playSound('tada');
+  };
+  anim.oncancel = () => paintCharacter();
+  return true;
+}
+
+friendsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.friend-btn');
+  if (b) setCharacter(b.dataset.character);
+});
 
 function buildCategories() {
   categoriesEl.innerHTML = CATEGORIES.map((c) => `
@@ -111,11 +249,13 @@ function buildCategories() {
 }
 
 let selected = CAT_BY_ID.has('dresses') ? 'dresses' : CATEGORIES[0]?.id;
+const catIndex = (id) => CATEGORIES.findIndex((c) => c.id === id);
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z" fill="#ffc93c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
 function renderTray(animate = true) {
   const items = ITEMS.filter((it) => it.category === selected);
+  tray.dataset.count = String(items.length);
   tray.innerHTML = items.map((it, i) => {
     const worn = outfit.isWorn(it.id);
     const vb = Array.isArray(it.thumb) && it.thumb.length === 4 ? it.thumb.join(' ') : (DOLL.viewBox || '0 0 300 600');
@@ -136,9 +276,10 @@ tray.addEventListener('animationend', (e) => { if (e.target === tray) tray.class
 function selectCategory(id, { animate = true, sound = true } = {}) {
   if (!CAT_BY_ID.has(id)) return;
   const changed = id !== selected;
+  tray.style.setProperty('--dir', catIndex(id) < catIndex(selected) ? '-1' : '1');
   selected = id;
   const cat = CAT_BY_ID.get(id);
-  app.setAttribute('style', colorVars(cat.color));
+  for (const part of colorVars(cat.color).split(';')) { const [k, v] = part.split(':'); app.style.setProperty(k, v); }
   app.dataset.category = id;
   for (const b of $$('.cat-btn', categoriesEl)) {
     const on = b.dataset.category === id;
@@ -181,6 +322,7 @@ doll.addEventListener('animationend', (e) => e.target.classList?.remove('is-new'
 /* ---------- boot ---------- */
 
 buildDoll();
+buildFriends();
 buildCategories();
 selectCategory(selected, { animate: false, sound: false });
 
@@ -245,7 +387,7 @@ function pressFx(btn) {
   if (reduceMotion()) return;
   btn.classList.remove('pressed'); void btn.offsetWidth; btn.classList.add('pressed');
 }
-document.querySelector('.tools').addEventListener('animationend', (e) => e.target.classList?.remove('pressed'));
+document.querySelector('.topbar').addEventListener('animationend', (e) => e.target.classList?.remove('pressed'));
 
 $('#btn-surprise').addEventListener('click', (e) => {
   pressFx(e.currentTarget);
@@ -283,7 +425,7 @@ $('#btn-save').addEventListener('click', (e) => {
   pressFx(e.currentTarget);
   const worn = outfit.worn();
   const before = (safe(() => storage.listLooks()) || [])[0]?.id;
-  const look = safe(() => storage.saveLook(worn));
+  const look = safe(() => storage.saveLook(worn, currentChar));
   if (!look || look.id === before) {           // nothing on, or the same look again: no pretend photo
     playSound('pop');
     const b = e.currentTarget; b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
@@ -297,7 +439,7 @@ function photoFlash(worn) {
   const layer = $('.saved-layer');
   const photo = document.createElement('div');
   photo.className = 'saved-photo';
-  photo.innerHTML = `<div class="saved-photo-pic">${miniDollSvg(worn)}</div>
+  photo.innerHTML = `<div class="saved-photo-pic">${miniDollSvg(worn, currentChar)}</div>
     <svg class="saved-photo-heart" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42S5 30.5 5 17.5C5 11 10 6 16 6c3.6 0 6.5 1.8 8 4.6C25.5 7.8 28.4 6 32 6c6 0 11 5 11 11.5C43 30.5 24 42 24 42z" fill="#ff5fa2"/></svg>
     <span class="visually-hidden">Saved!</span>`;
   layer.append(photo);
@@ -340,7 +482,7 @@ function renderLooks() {
   if (!looks.length) { looksGrid.innerHTML = EMPTY_LOOKS; return; }
   looksGrid.innerHTML = looks.map((look, i) => `
     <div class="look" data-look-id="${esc(look.id)}" style="--i:${i}">
-      <button type="button" class="look-wear" aria-label="Put on saved look ${i + 1}">${miniDollSvg(look.worn)}</button>
+      <button type="button" class="look-wear" aria-label="Put on saved look ${i + 1}">${miniDollSvg(look.worn, CHAR_BY_ID.has(look.character) ? look.character : currentChar)}</button>
       <button type="button" class="look-del" aria-label="Delete saved look ${i + 1}" title="Delete">
         <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M16 16l16 16M32 16 16 32" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
       </button>
@@ -390,10 +532,38 @@ looksPanel.addEventListener('click', (e) => {
     else card.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.4) rotate(-8deg)', opacity: 0 }], { duration: 260, easing: 'ease-in' }).onfinish = finish;
   } else if (wear && card) {
     const look = (safe(() => storage.listLooks()) || []).find((l) => l.id === card.dataset.lookId);
-    if (look) outfit.load(look.worn);
+    if (look) {
+      if (CHAR_BY_ID.has(look.character)) setCharacter(look.character, { sound: false });
+      outfit.load(look.worn);
+    }
     closeLooks();
   }
 });
+
+/* ---------- home ---------- */
+
+// Back to the games picker. A button, not a link (no links anywhere for little fingers to wander off by).
+$('#btn-home').addEventListener('click', (e) => {
+  pressFx(e.currentTarget);
+  playSound('click');
+  location.href = '../';
+});
+
+// The shared house icon from the games site, when there is one (see the note in index.html).
+if (/\/dress-up\/(?:index\.html)?$/.test(location.pathname)) {
+  import('../../shared/brand.js').then((m) => {
+    const icon = m && m.HOME_ICON_SVG;
+    if (typeof icon !== 'string' || !/^\s*<svg[\s>]/i.test(icon)) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = icon.trim();
+    const svg = tpl.content.firstElementChild;
+    if (!svg || svg.tagName.toLowerCase() !== 'svg') return;
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.classList.add('home-icon');
+    $('#btn-home').replaceChildren(svg);
+  }).catch(() => { /* keep our own house */ });
+}
 
 /* ---------- sound toggle ---------- */
 

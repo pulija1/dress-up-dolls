@@ -3,11 +3,15 @@
 //   createStorage(backend = globalThis.localStorage) -> {
 //     saveCurrent(worn) -> boolean       remembers the outfit on the doll (an empty outfit too).
 //     loadCurrent() -> worn | null       null when nothing (valid) was saved.
-//     listLooks() -> [{ id, worn, savedAt }]   newest first, at most 8, copies.
-//     saveLook(worn) -> look | null      null for an empty outfit; an outfit equal to the newest
-//                                        saved look is not saved twice (that look is returned).
-//                                        A 9th look pushes out the oldest.
+//     listLooks() -> [{ id, worn, savedAt, character? }]   newest first, at most 8, copies.
+//                                        `character` is only there for looks saved with a friend.
+//     saveLook(worn, character?) -> look | null
+//                                        null for an empty outfit; an outfit (and friend) equal to
+//                                        the newest saved look is not saved twice (that look is
+//                                        returned). A 9th look pushes out the oldest.
 //     deleteLook(id) -> boolean
+//     saveCharacter(id) -> boolean       remembers which friend is on the stage.
+//     loadCharacter() -> id | null       null when nothing (valid) was saved.
 //     isPersistent() -> boolean          false once we are on the in-memory fallback
 //                                        (looks will be gone after a reload).
 //   }
@@ -15,12 +19,19 @@
 // Never throws. If localStorage is missing or blocked (private mode, sandboxed iframe SecurityError)
 // or a write fails (storage full), it switches to an in-memory Map for the rest of the visit,
 // carrying over what it could read. Corrupt or hand-edited data is treated as empty.
-// Keys: dressup.v1.current, dressup.v1.looks
+// Keys: dressup.v1.current, dressup.v1.looks, dressup.v1.character
 
 const PREFIX = "dressup.v1.";
 const KEY_CURRENT = PREFIX + "current";
 const KEY_LOOKS = PREFIX + "looks";
+const KEY_CHARACTER = PREFIX + "character";
 const MAX_LOOKS = 8;
+const MAX_ID_LENGTH = 64;
+
+// A friend id: a short, non-empty string (anything else is ignored).
+function cleanCharacter(v) {
+  return typeof v === "string" && v && v.length <= MAX_ID_LENGTH ? v : null;
+}
 
 // Only { string: string } pairs survive.
 function cleanWorn(v) {
@@ -46,13 +57,20 @@ function cleanLooks(v) {
     const worn = cleanWorn(l.worn);
     if (!worn || Object.keys(worn).length === 0) continue;
     seen.add(l.id);
-    out.push({ id: l.id, worn, savedAt: typeof l.savedAt === "string" ? l.savedAt : "" });
+    const look = { id: l.id, worn, savedAt: typeof l.savedAt === "string" ? l.savedAt : "" };
+    const character = cleanCharacter(l.character);
+    if (character) look.character = character;
+    out.push(look);
     if (out.length === MAX_LOOKS) break;
   }
   return out;
 }
 
-const copyLook = (l) => ({ id: l.id, worn: { ...l.worn }, savedAt: l.savedAt });
+const copyLook = (l) => {
+  const out = { id: l.id, worn: { ...l.worn }, savedAt: l.savedAt };
+  if (l.character) out.character = l.character;
+  return out;
+};
 
 function newId() {
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
@@ -88,7 +106,7 @@ export function createStorage(backend) {
   function goMemory() {
     if (!real) return;
     if (typeof real.getItem !== "function") { real = null; return; }
-    for (const key of [KEY_CURRENT, KEY_LOOKS]) {
+    for (const key of [KEY_CURRENT, KEY_LOOKS, KEY_CHARACTER]) {
       if (memory.has(key)) continue;
       try {
         const v = real.getItem(key);
@@ -146,15 +164,17 @@ export function createStorage(backend) {
     }
   }
 
-  function saveLook(worn) {
+  function saveLook(worn, character) {
     try {
       const w = cleanWorn(worn);
       if (!w || Object.keys(w).length === 0) return null;
+      const who = cleanCharacter(character);
       const looks = readLooks();
-      if (looks[0] && sameWorn(looks[0].worn, w)) return copyLook(looks[0]);
+      if (looks[0] && sameWorn(looks[0].worn, w) && (looks[0].character || null) === who) return copyLook(looks[0]);
       let id = newId();
       while (looks.some((l) => l.id === id)) id = newId();
       const look = { id, worn: w, savedAt: new Date().toISOString() };
+      if (who) look.character = who;
       const next = [look, ...looks].slice(0, MAX_LOOKS);
       write(KEY_LOOKS, JSON.stringify(next));
       return copyLook(look);
@@ -175,7 +195,25 @@ export function createStorage(backend) {
     }
   }
 
+  function saveCharacter(id) {
+    try {
+      const who = cleanCharacter(id);
+      if (!who) return false;
+      return write(KEY_CHARACTER, who);
+    } catch {
+      return false;
+    }
+  }
+
+  function loadCharacter() {
+    try {
+      return cleanCharacter(read(KEY_CHARACTER));
+    } catch {
+      return null;
+    }
+  }
+
   const isPersistent = () => !!real;
 
-  return { saveCurrent, loadCurrent, listLooks, saveLook, deleteLook, isPersistent };
+  return { saveCurrent, loadCurrent, listLooks, saveLook, deleteLook, saveCharacter, loadCharacter, isPersistent };
 }

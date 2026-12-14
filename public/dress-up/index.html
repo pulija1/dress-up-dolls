@@ -13,6 +13,17 @@
   <title>Dress-Up Dolls</title>
   <meta name="claude:search" content="A dress-up game for young children: tap or drag princess-coloured dresses, hats, sunglasses, necklaces, shoes and bags onto a cartoon doll. Candy-coloured, picture-only controls, sparkles and soft sounds, with saved looks. Also known as a doll dress-up or fashion game.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd3ea'/%3E%3Cpath d='M24 14h16l-3 10 13 26H14l13-26z' fill='%23ff5fa2'/%3E%3Cpath d='M27 24h10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M46 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23ffc93c'/%3E%3C/svg%3E">
+  <script>
+    // Shared Pulijala Games look (tokens, fonts, .home-btn). It lives next to the games at ../shared/,
+    // so only ask for it when the page is served as part of the games site (…/dress-up/). Served on its
+    // own (dress-up/ as the web root) there is no ../shared/, and the game must not ask for a missing file.
+    if (/\/dress-up\/(?:index\.html)?$/.test(location.pathname)) {
+      var brand = document.createElement('link');
+      brand.rel = 'stylesheet';
+      brand.href = '../shared/brand.css';
+      document.head.appendChild(brand);
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,6 +49,15 @@
 
   <div class="app" id="app">
     <header class="topbar">
+      <button type="button" id="btn-home" class="home-btn" aria-label="Home" title="Home">
+        <svg class="home-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path d="M33 9.5h5.5v10" fill="#ffd166" stroke="#6b3a74" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M8.5 23 24 9.5 39.5 23v15.5a3 3 0 0 1-3 3h-25a3 3 0 0 1-3-3z" fill="#fff" stroke="#6b3a74" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M4.5 25.5 24 8l19.5 17.5" fill="none" stroke="#ff5fa2" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M19.5 41.5V32a4.5 4.5 0 0 1 9 0v9.5" fill="#ffb3d6" stroke="#6b3a74" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M24 26.5s-4.2-2.5-4.2-5.3c0-1.4 1.1-2.5 2.4-2.5.8 0 1.5.4 1.8 1.1.3-.7 1-1.1 1.8-1.1 1.3 0 2.4 1.1 2.4 2.5 0 2.8-4.2 5.3-4.2 5.3z" fill="#ff5fa2"/>
+        </svg>
+      </button>
       <h1 class="title">
         <svg class="title-heart" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 42S5 30.5 5 17.5C5 11 10 6 16 6c3.6 0 6.5 1.8 8 4.6C25.5 7.8 28.4 6 32 6c6 0 11 5 11 11.5C43 30.5 24 42 24 42z" fill="#ff5fa2"/><ellipse cx="15" cy="15" rx="4" ry="2.6" fill="#fff" opacity=".7" transform="rotate(-30 15 15)"/></svg>
         <span class="title-text">Dress-Up Dolls</span>
@@ -91,9 +111,34 @@
       </nav>
     </header>
 
+    <nav id="friends" class="friends" aria-label="Pick your friend" hidden></nav>
+
     <main id="stage" class="stage" aria-label="Doll">
+      <div class="backdrop" aria-hidden="true">
+        <div class="wall"></div>
+        <div class="curtain curtain-left"></div>
+        <div class="curtain curtain-right"></div>
+        <div class="valance"></div>
+        <div class="lights">
+          <svg class="lights-wire" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><path d="M0 5Q25 95 50 5Q75 95 100 5" fill="none" stroke="#d7a6cf" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>
+          <i style="--x:5%;--y:21.2%;--b:#ff7eb6;--delay:-0.00s"></i>
+          <i style="--x:14%;--y:41.3%;--b:#ffd166;--delay:-0.37s"></i>
+          <i style="--x:23%;--y:49.7%;--b:#8fd3ff;--delay:-0.74s"></i>
+          <i style="--x:32%;--y:46.5%;--b:#b69cff;--delay:-1.11s"></i>
+          <i style="--x:41%;--y:31.6%;--b:#7ee0b5;--delay:-1.48s"></i>
+          <i style="--x:59%;--y:31.6%;--b:#ff7eb6;--delay:-1.85s"></i>
+          <i style="--x:68%;--y:46.5%;--b:#ffd166;--delay:-0.22s"></i>
+          <i style="--x:77%;--y:49.7%;--b:#8fd3ff;--delay:-0.59s"></i>
+          <i style="--x:86%;--y:41.3%;--b:#b69cff;--delay:-0.96s"></i>
+          <i style="--x:95%;--y:21.2%;--b:#7ee0b5;--delay:-1.33s"></i>
+          <b class="bow"></b>
+        </div>
+        <div class="floor"></div>
+      </div>
       <div class="spotlight" aria-hidden="true"></div>
+      <div class="name-tag" aria-hidden="true"></div>
       <div class="doll-frame">
+        <div class="mirror" aria-hidden="true"></div>
         <div class="podium" aria-hidden="true"></div>
         <svg id="doll" viewBox="0 0 300 600" role="img" aria-label="Doll" preserveAspectRatio="xMidYMax meet"></svg>
       </div>
