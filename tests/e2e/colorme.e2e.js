@@ -360,13 +360,13 @@ for (const [w, h] of SIZES) {
     const { ctx, page } = await play({ width: w, height: h });
     const check = async (label) => {
       const m = await page.evaluate(() => {
-        const vis = (el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed';
+        const vis = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
         const buttons = [...document.querySelectorAll('button')].filter(vis);
         return {
           sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
           bw: document.body.scrollWidth, bh: document.body.scrollHeight,
           small: buttons.filter((b) => { const r = b.getBoundingClientRect(); return r.width < 64 || r.height < 64; }).map((b) => b.id || b.className),
-          off: [...document.querySelectorAll('#btn-home, #btn-sound, #colour:not([hidden]) .tool')].filter(vis)
+          off: [...document.querySelectorAll('#btn-home, #btn-sound, #btn-story-offer, #colour:not([hidden]) .tool')].filter(vis)
             .filter((b) => { const r = b.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map((b) => b.id),
           paper: document.querySelector('#colour:not([hidden]) #paper')?.getBoundingClientRect().toJSON(),
           ta: getComputedStyle(document.querySelector('#page')).touchAction,
@@ -486,3 +486,45 @@ for (const [w, h] of [[844, 390], [667, 375]]) {
     await ctx.close();
   });
 }
+
+test('fills.js is the one source of the special fills', async () => {
+  const { SPECIALS, SPECIAL_DEFS } = await import('../../public/color-me/js/fills.js');
+  assert.ok(SPECIALS.length >= 4);
+  for (const sp of SPECIALS) assert.ok(SPECIAL_DEFS.includes(`id="${sp.fill.slice(5, -1)}"`), `${sp.id} defined in SPECIAL_DEFS`);
+  const html = await readFile(path.join(PUBLIC, 'color-me/index.html'), 'utf8');
+  assert.ok(!/id="cm-(rainbow|glitter|stripes|dots|hearts|stars)"/.test(html), 'no duplicate defs in index.html');
+  const { ctx, page } = await play();
+  const ids = await page.evaluate(() => [...document.querySelectorAll('.fill-defs [id^="cm-"]')].map((e) => e.id));
+  for (const sp of SPECIALS) assert.ok(ids.includes(sp.fill.slice(5, -1)), `${sp.id} defs in the page`);
+  assert.equal(await page.locator('#palette .swatch-special').count(), SPECIALS.length);
+  noErrors(page);
+  await ctx.close();
+});
+
+test('story button opens this picture\'s story; after "all done!" the story is offered', async () => {
+  const { ctx, page } = await play({ width: 390, height: 844 });
+  const pg = PAGES[1] || PAGES[0];
+  const want = `${server.url}story/#play=story-${pg.id.replace(/^page-/, '')}`;
+  await openPage(page, pg.id);
+  const b = await page.locator('#btn-story').boundingBox();
+  assert.ok(b.width >= 64 && b.height >= 64);
+  assert.equal(await page.locator('#btn-story').getAttribute('aria-label'), 'Story');
+  await page.locator('#btn-story').click();
+  await page.waitForURL(want, { timeout: 5000 });
+
+  await page.goto(GAME);
+  await page.waitForSelector('#app.is-ready');
+  assert.ok(await page.locator('#btn-story-offer').isHidden(), 'no offer before finishing');
+  await openPage(page, pg.id);
+  await page.locator('#btn-done').click();
+  await page.waitForSelector('#gallery:not([hidden])', { timeout: 5000 });
+  const offer = page.locator('#btn-story-offer');
+  await offer.waitFor({ state: 'visible' });
+  await page.waitForTimeout(900); // pop-in animation
+  const ob = await offer.boundingBox();
+  assert.ok(ob.height >= 64 && ob.y + ob.height <= 844, 'offer is big and on screen');
+  await page.screenshot({ path: `${SHOTS}/story-offer.png` });
+  await offer.click();
+  await page.waitForURL(want, { timeout: 5000 });
+  await ctx.close();
+});

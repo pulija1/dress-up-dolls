@@ -6,6 +6,7 @@
 // as { regionId: fill }. Pages come from ./pages.js (COLOR-ART), loaded defensively.
 import { playSound, sparkleAt, setMuted, isMuted } from '../../dress-up/js/fx.js';
 import * as fxAll from '../../dress-up/js/fx.js';
+import { SPECIALS, SPECIAL_FILLS, SPECIAL_DEFS } from './fills.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const KEY_PREFIX = 'colorme.v1.';
@@ -45,23 +46,8 @@ export const COLORS = [
   { id: 'black', fill: '#2e2233', label: 'Black' },
   { id: 'white', fill: '#ffffff', label: 'White' },
 ];
-export const SPECIALS = [
-  { id: 'rainbow', fill: 'url(#cm-rainbow)', label: 'Rainbow' },
-  { id: 'glitter', fill: 'url(#cm-glitter)', label: 'Glitter' },
-  { id: 'stripes', fill: 'url(#cm-stripes)', label: 'Stripes' },
-  { id: 'dots', fill: 'url(#cm-dots)', label: 'Polka dots' },
-  { id: 'hearts', fill: 'url(#cm-hearts)', label: 'Hearts' },
-  { id: 'stars', fill: 'url(#cm-stars)', label: 'Starry night' },
-];
-const SPECIAL_FILLS = new Set(SPECIALS.map((s) => s.fill));
-const SPARKLE_FOR_SPECIAL = {
-  'url(#cm-rainbow)': ['#ff5f7e', '#ff9838', '#ffd93b', '#6fdc6a', '#3ec3ff', '#7d6bff'],
-  'url(#cm-glitter)': ['#ffffff', '#ffe36e', '#f3b8ff', '#9fe7ff'],
-  'url(#cm-stripes)': ['#ff6fae', '#ffd0e6', '#ffffff'],
-  'url(#cm-dots)': ['#7fdcff', '#ffffff', '#ffe36e', '#ff8fc6'],
-  'url(#cm-hearts)': ['#ff5fa2', '#c78bff', '#ffe1ef'],
-  'url(#cm-stars)': ['#ffd93b', '#ffe98a', '#8fd3ff', '#ffffff'],
-};
+export { SPECIALS };
+const SPARKLE_FOR_SPECIAL = Object.fromEntries(SPECIALS.map((sp) => [sp.fill, sp.sparkles]));
 
 const BLOB = 'M32 4.5c8.6 0 14.6 2.6 19.6 7.8 5 5.1 7.9 11.6 7.9 19.4 0 8.2-3 14.6-8.2 19.6-5.2 4.9-11.7 8.2-19.3 8.2-8.1 0-14.6-3-19.6-8.1C7.5 46.3 4.5 40 4.5 32.2c0-7.9 2.4-14 7.6-19.4C17.3 7.4 23.6 4.5 32 4.5z';
 // the same blob at 2x, so pattern fills (rainbow, dots...) show small tiles inside the crayon
@@ -176,6 +162,19 @@ const btnUndo = $('#btn-undo');
 const btnClear = $('#btn-clear');
 const btnMagic = $('#btn-magic');
 const btnDone = $('#btn-done');
+const btnStory = $('#btn-story');
+const btnStoryOffer = $('#btn-story-offer');
+
+// the special fills' gradients/patterns live in fills.js (shared with Story Time): put them in the page once
+{
+  const tmp = document.createElementNS(SVG_NS, 'svg');
+  tmp.innerHTML = SPECIAL_DEFS;
+  const into = $('.fill-defs defs');
+  for (const el of [...tmp.querySelectorAll('defs > *')]) into.appendChild(el);
+}
+
+/** Story Time link for a Color Me page: page-ice-castle -> ../story/#play=story-ice-castle */
+export const storyUrl = (pageId) => `../story/#play=story-${String(pageId).replace(/^page-/, '')}`;
 
 $('.home-icon', btnHome).innerHTML = typeof brandMod.HOME_ICON_SVG === 'string' && brandMod.HOME_ICON_SVG.trim()
   ? brandMod.HOME_ICON_SVG : FALLBACK_HOME_ICON;
@@ -363,7 +362,37 @@ function showGallery({ highlight } = {}) {
       setTimeout(() => card.classList.remove('just-done'), 1400);
       safe(() => card.focus({ preventScroll: true }));
     }
+    offerStory(highlight);
+  } else {
+    hideStoryOffer();
   }
+}
+
+/** After "all done!": a big glowing "watch my story" button with the finished picture on it. */
+function offerStory(pageId) {
+  const page = PAGE_BY_ID.get(pageId);
+  if (!page) return;
+  const thumb = $('.story-offer-thumb', btnStoryOffer);
+  const card = galleryGrid.querySelector(`.page-card[data-page="${CSS.escape(pageId)}"] .card-svg`);
+  thumb.innerHTML = '';
+  if (card) {
+    const svg = card.cloneNode(true);
+    $$('[mask]', svg).forEach((g) => g.removeAttribute('mask'));
+    thumb.appendChild(svg);
+  }
+  btnStoryOffer.dataset.page = pageId;
+  btnStoryOffer.setAttribute('aria-label', `Story: ${page.name || pageId}`);
+  btnStoryOffer.hidden = false;
+  gallery.classList.add('has-offer');
+}
+function hideStoryOffer() {
+  btnStoryOffer.hidden = true;
+  gallery.classList.remove('has-offer');
+}
+function goStory(pageId) {
+  if (!pageId) return;
+  sound('pick');
+  location.href = storyUrl(pageId);
 }
 
 function openPage(id) {
@@ -372,6 +401,7 @@ function openPage(id) {
   cancelMagic();
   disarmClear();
   finishAllRipples();
+  hideStoryOffer();
   current = page;
   fills = loadFills(page);
   history = [];
@@ -889,6 +919,8 @@ btnUndo.addEventListener('click', undo);
 btnClear.addEventListener('click', clearPage);
 btnMagic.addEventListener('click', magicFill);
 btnDone.addEventListener('click', done);
+btnStory.addEventListener('click', () => { if (current) { saveFills(current, fills); goStory(current.id); } });
+btnStoryOffer.addEventListener('click', () => goStory(btnStoryOffer.dataset.page));
 
 /* ------------------------------------------------------------------ */
 /* Toddler-proofing                                                    */
