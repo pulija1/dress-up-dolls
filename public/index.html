@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pulijala Games">
+  <meta name="theme-color" content="#ffe3f2">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Pulijala Games: gentle, picture-only games for little ones. Dress up a doll or colour in a picture.">
+  <title>Pulijala Games</title>
+  <meta name="claude:search" content="Pulijala Games is a small collection of gentle, picture-only games for young children, around five years old. Pick Dress-Up to dress a cartoon doll in candy-coloured outfits, or Color Me to colour in pictures with big crayons. Everything works offline in the browser on phones, tablets and computers, with no reading, ads or links out.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg viewBox='-4 -4 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='f-star' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3a6'/%3E%3Cstop offset='.55' stop-color='%23ffd23f'/%3E%3Cstop offset='1' stop-color='%23ffab1f'/%3E%3C/linearGradient%3E%3ClinearGradient id='f-crown' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb3d6'/%3E%3Cstop offset='1' stop-color='%23ff4f9a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg class='pg-m-body'%3E%3Cpath d='M60.0 23.0L74.7 49.8L104.7 55.5L83.8 77.7L87.6 108.0L60.0 95.0L32.4 108.0L36.2 77.7L15.3 55.5L45.3 49.8Z' fill='%23fff' stroke='%23fff' stroke-width='20' stroke-linejoin='round'/%3E%3Cpath d='M60.0 23.0L74.7 49.8L104.7 55.5L83.8 77.7L87.6 108.0L60.0 95.0L32.4 108.0L36.2 77.7L15.3 55.5L45.3 49.8Z' fill='url(%23f-star)' stroke='%23ffb423' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M38 48Q46 38 58 36' stroke='%23fffbe0' stroke-width='5' fill='none' stroke-linecap='round' opacity='.9'/%3E%3Cellipse cx='41' cy='80' rx='7' ry='4.5' fill='%23ff7fb4' opacity='.55'/%3E%3Cellipse cx='79' cy='80' rx='7' ry='4.5' fill='%23ff7fb4' opacity='.55'/%3E%3Cg class='pg-m-eye-l'%3E%3Cellipse cx='49' cy='69' rx='5' ry='6.6' fill='%235a2a66'/%3E%3Ccircle cx='50.8' cy='66.4' r='2' fill='%23fff'/%3E%3C/g%3E%3Cg class='pg-m-eye-r'%3E%3Cellipse cx='71' cy='69' rx='5' ry='6.6' fill='%235a2a66'/%3E%3Ccircle cx='72.8' cy='66.4' r='2' fill='%23fff'/%3E%3C/g%3E%3Cpath d='M51 80Q60 91 69 80Q60 84 51 80Z' fill='%23ff5f8f' stroke='%235a2a66' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/g%3E%3Cg class='pg-m-crown' transform='rotate(-14 60 22)'%3E%3Cpath d='M41 30L39 10L50 19L60 5L70 19L81 10L79 30Z' fill='%23fff' stroke='%23fff' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M41 30L39 10L50 19L60 5L70 19L81 10L79 30Z' fill='url(%23f-crown)' stroke='%23e8337f' stroke-width='2.6' stroke-linejoin='round'/%3E%3Crect x='40' y='26' width='40' height='7' rx='3.5' fill='%23ffd23f' stroke='%23e89a12' stroke-width='2'/%3E%3Ccircle cx='60' cy='17' r='3.4' fill='%237fe0ff' stroke='%23fff' stroke-width='1.4'/%3E%3Ccircle cx='39' cy='10' r='2.6' fill='%23ffd23f'/%3E%3Ccircle cx='60' cy='5' r='2.6' fill='%23ffd23f'/%3E%3Ccircle cx='81' cy='10' r='2.6' fill='%23ffd23f'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="shared/brand.css">
+  <link rel="stylesheet" href="hub.css">
+  <script>
+    // Decide before the first paint whether the splash plays (once per browser session).
+    (function () {
+      var seen = false;
+      try { seen = sessionStorage.getItem('pulijala.splashSeen') === '1'; } catch (e) { /* storage blocked */ }
+      try { if (!seen && document.referrer && new URL(document.referrer).host === location.host) seen = true; } catch (e) {}
+      document.documentElement.classList.add(seen ? 'no-splash' : 'splash-on');
+    })();
+  </script>
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <div class="glow glow-a"></div>
+    <div class="glow glow-b"></div>
+    <div class="rainbow"></div>
+    <div class="cloud cloud-1"></div>
+    <div class="cloud cloud-2"></div>
+    <div class="cloud cloud-3"></div>
+    <div class="cloud cloud-4"></div>
+    <i class="bub" style="--x:6%;--s:34px;--d:17s;--delay:-3s"></i>
+    <i class="bub" style="--x:17%;--s:18px;--d:13s;--delay:-9s"></i>
+    <i class="bub" style="--x:29%;--s:26px;--d:19s;--delay:-14s"></i>
+    <i class="bub" style="--x:46%;--s:14px;--d:12s;--delay:-6s"></i>
+    <i class="bub" style="--x:58%;--s:30px;--d:21s;--delay:-1s"></i>
+    <i class="bub" style="--x:71%;--s:20px;--d:15s;--delay:-11s"></i>
+    <i class="bub" style="--x:83%;--s:38px;--d:20s;--delay:-7s"></i>
+    <i class="bub" style="--x:94%;--s:16px;--d:14s;--delay:-12s"></i>
+    <i class="twinkle" style="--x:8%;--y:12%;--delay:-.4s;--c:#ffd23f"></i>
+    <i class="twinkle" style="--x:24%;--y:30%;--delay:-2.1s;--c:#fff"></i>
+    <i class="twinkle" style="--x:40%;--y:6%;--delay:-1.3s;--c:#ff9cc9"></i>
+    <i class="twinkle" style="--x:63%;--y:22%;--delay:-3s;--c:#fff"></i>
+    <i class="twinkle" style="--x:78%;--y:8%;--delay:-.9s;--c:#b69cff"></i>
+    <i class="twinkle" style="--x:92%;--y:34%;--delay:-2.6s;--c:#ffd23f"></i>
+    <i class="twinkle" style="--x:5%;--y:58%;--delay:-1.8s;--c:#8fd8ff"></i>
+    <i class="twinkle" style="--x:95%;--y:70%;--delay:-.2s;--c:#fff"></i>
+    <div class="cloudbank"></div>
+  </div>
+
+  <div class="hub" id="hub">
+    <header class="hub-top">
+      <h1 class="hub-logo" id="hub-logo" aria-label="Pulijala Games"></h1>
+    </header>
+
+    <main class="picker" id="picker" aria-label="Games">
+      <button type="button" class="game" data-game="dress-up" aria-label="Dress-Up" style="--c:#ff5fa2;--c-soft:#ffd3ea;--c-deep:#e2418a;--n:0">
+        <span class="bubble">
+          <span class="halo" aria-hidden="true"></span>
+          <svg class="art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="du-skirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3d6"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient>
+              <linearGradient id="du-bodice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient>
+              <linearGradient id="du-tulle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#ffe3f1" stop-opacity=".55"/></linearGradient>
+            </defs>
+            <ellipse cx="100" cy="186" rx="52" ry="7" fill="#e2418a" opacity=".14"/>
+            <!-- hanger -->
+            <path d="M100 42V33Q100 27 106 24Q113 20 112 13Q110 6 102 7Q96 8 95 14" fill="none" stroke="#b693d6" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M100 42L50 63Q44 67 51 68H149Q156 67 150 63Z" fill="none" stroke="#b693d6" stroke-width="5.5" stroke-linejoin="round"/>
+            <!-- straps -->
+            <path d="M82 70L79 60M118 70L121 60" stroke="#ff4f9a" stroke-width="5" stroke-linecap="round"/>
+            <!-- skirt + tulle -->
+            <path d="M76 108Q60 146 38 170Q49 182 62 175Q73 187 86 178Q100 189 114 178Q127 187 138 175Q151 182 162 170Q140 146 124 108Z" fill="url(#du-skirt)" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M80 110Q70 136 58 156Q68 163 78 157Q88 166 100 158Q112 166 122 157Q132 163 142 156Q130 136 120 110Z" fill="url(#du-tulle)"/>
+            <g fill="#fff"><circle cx="66" cy="164" r="3"/><circle cx="90" cy="170" r="3"/><circle cx="112" cy="170" r="3"/><circle cx="135" cy="164" r="3"/><circle cx="100" cy="140" r="2.6"/><circle cx="80" cy="146" r="2.4"/><circle cx="120" cy="146" r="2.4"/></g>
+            <!-- bodice -->
+            <path d="M78 68Q85 62 91 67Q100 77 109 67Q115 62 122 68L125 106H75Z" fill="url(#du-bodice)" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M84 74Q86 86 84 98" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
+            <!-- waist + bow -->
+            <rect x="72" y="102" width="56" height="10" rx="5" fill="#ffd23f" stroke="#5a2a66" stroke-width="3.5"/>
+            <path d="M100 107L86 98Q82 107 86 116ZM100 107L114 98Q118 107 114 116Z" fill="#8fd8ff" stroke="#5a2a66" stroke-width="3.2" stroke-linejoin="round"/>
+            <circle cx="100" cy="107" r="5" fill="#8fd8ff" stroke="#5a2a66" stroke-width="3.2"/>
+            <!-- sparkles -->
+            <g class="art-twinkle" fill="#ffd23f">
+              <path d="M40 92Q42 100 50 102Q42 104 40 112Q38 104 30 102Q38 100 40 92Z"/>
+              <path d="M163 80Q164.6 86 171 88Q164.6 90 163 96Q161.4 90 155 88Q161.4 86 163 80Z" fill="#fff"/>
+              <path d="M162 124Q163.8 131 171 133Q163.8 135 162 142Q160.2 135 153 133Q160.2 131 162 124Z" fill="#b69cff"/>
+              <path d="M30 132Q31.2 137 36 138Q31.2 139 30 144Q28.8 139 24 138Q28.8 137 30 132Z" fill="#ff9cc9"/>
+            </g>
+          </svg>
+          <span class="shine" aria-hidden="true"></span>
+          <span class="badge" aria-hidden="true">1</span>
+        </span>
+        <span class="name" aria-hidden="true">Dress-Up</span>
+      </button>
+
+      <button type="button" class="game" data-game="color-me" aria-label="Color Me" style="--c:#8a6dff;--c-soft:#e4dbff;--c-deep:#6b4fe0;--n:1">
+        <span class="bubble">
+          <span class="halo" aria-hidden="true"></span>
+          <svg class="art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="cm-box" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe2ff"/><stop offset="1" stop-color="#2fa9ec"/></linearGradient>
+            </defs>
+            <ellipse cx="100" cy="186" rx="64" ry="7" fill="#6b4fe0" opacity=".13"/>
+            <!-- stem + leaves (one coloured, one still white) -->
+            <path d="M80 104Q78 146 84 182" fill="none" stroke="#5a2a66" stroke-width="10" stroke-linecap="round"/>
+            <path d="M80 104Q78 146 84 182" fill="none" stroke="#3ccf8e" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M80 150Q58 132 44 146Q60 164 80 150Z" fill="#3ccf8e" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M82 162Q104 146 118 160Q102 176 82 162Z" fill="#fff" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            <!-- petals: left half painted, right half waiting -->
+            <g stroke="#5a2a66" stroke-width="4" stroke-linejoin="round">
+              <ellipse cx="80" cy="54" rx="15" ry="22" fill="#fff" transform="rotate(60 80 80)"/>
+              <ellipse cx="80" cy="54" rx="15" ry="22" fill="#fff" transform="rotate(120 80 80)"/>
+              <ellipse cx="80" cy="54" rx="15" ry="22" fill="#ffc08a" transform="rotate(180 80 80)"/>
+              <ellipse cx="80" cy="54" rx="15" ry="22" fill="#c9a8ff" transform="rotate(240 80 80)"/>
+              <ellipse cx="80" cy="54" rx="15" ry="22" fill="#ff6fab" transform="rotate(300 80 80)"/>
+              <ellipse cx="80" cy="54" rx="15" ry="22" fill="#fff" transform="rotate(0 80 80)"/>
+            </g>
+            <path d="M74 50Q76 41 82 39" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity="0"/>
+            <circle cx="80" cy="80" r="15" fill="#ffd23f" stroke="#5a2a66" stroke-width="4"/>
+            <circle cx="75" cy="78" r="2.2" fill="#5a2a66"/><circle cx="85" cy="78" r="2.2" fill="#5a2a66"/>
+            <path d="M75 84Q80 89 85 84" stroke="#5a2a66" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+            <!-- paint brush painting the top petal -->
+            <path d="M84 40Q90 33 97 37Q92 45 84 40Z" fill="#ff6fab" opacity=".85"/>
+            <g transform="rotate(40 128 40)">
+              <rect x="122" y="2" width="12" height="52" rx="6" fill="#ffd23f" stroke="#5a2a66" stroke-width="4"/>
+              <rect x="121" y="48" width="14" height="10" rx="2" fill="#d9d2e6" stroke="#5a2a66" stroke-width="4"/>
+              <path d="M121 58Q120 72 128 80Q136 72 135 58Z" fill="#ff6fab" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+            </g>
+            <!-- crayon box -->
+            <g>
+              <path d="M126 134L132 104Q133 99 138 100L141 103L144 136Z" fill="#ff5fa2" stroke="#5a2a66" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M140 134L146 96Q147 91 152 93L154 96L156 134Z" fill="#ffd23f" stroke="#5a2a66" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M154 134L160 106Q162 101 166 103L168 106L170 136Z" fill="#3ccf8e" stroke="#5a2a66" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M120 130H176L172 180Q171.5 184 167 184H129Q124.5 184 124 180Z" fill="url(#cm-box)" stroke="#5a2a66" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M148 144L151.5 152L160 153L153.6 158.5L155.6 167L148 162.4L140.4 167L142.4 158.5L136 153L144.5 152Z" fill="#fff" stroke="#5a2a66" stroke-width="2.6" stroke-linejoin="round"/>
+              <path d="M128 136V176" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+            </g>
+            <g class="art-twinkle">
+              <path d="M30 40Q32 48 40 50Q32 52 30 60Q28 52 20 50Q28 48 30 40Z" fill="#ffd23f"/>
+              <path d="M174 64Q175.6 70 182 72Q175.6 74 174 80Q172.4 74 166 72Q172.4 70 174 64Z" fill="#ff9cc9"/>
+              <path d="M28 104Q29.2 109 34 110Q29.2 111 28 116Q26.8 111 22 110Q26.8 109 28 104Z" fill="#fff"/>
+            </g>
+          </svg>
+          <span class="shine" aria-hidden="true"></span>
+          <span class="badge" aria-hidden="true">2</span>
+        </span>
+        <span class="name" aria-hidden="true">Color Me</span>
+      </button>
+    </main>
+  </div>
+
+  <script type="module" src="hub.js"></script>
+</body>
+</html>

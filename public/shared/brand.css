@@ -1,0 +1,78 @@
+/* brand.css: the shared Pulijala Games look. Owner: HUB (see docs/CONTRACT.md, Part 2).
+   Include from a game:  <link rel="stylesheet" href="../shared/brand.css">
+   Only tokens (prefixed --pg-) and the .home-btn; it never styles body or other elements. */
+
+:root {
+  --pg-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Quicksand", "Comic Relief", "Comic Neue", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pg-ink: #6b3a74;
+  --pg-ink-soft: #a5719f;
+  --pg-paper: #fffafd;
+  --pg-pink: #ff5fa2;
+  --pg-pink-soft: #ffd3ea;
+  --pg-peach: #ffa86b;
+  --pg-lemon: #ffd23f;
+  --pg-mint: #7ee0b5;
+  --pg-sky: #8fd8ff;
+  --pg-lilac: #b69cff;
+  --pg-grape: #8a6dff;
+  --pg-sky-bg: linear-gradient(170deg, #ffe3f2 0%, #f1e4ff 45%, #dff3ff 100%);
+  --pg-radius: clamp(22px, 3vmin, 34px);
+  --pg-radius-sm: 18px;
+  --pg-shadow: 0 10px 24px rgba(120, 60, 130, .18);
+  --pg-shadow-lg: 0 18px 40px rgba(120, 60, 130, .22);
+  --pg-bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --pg-home-size: clamp(64px, 9vmin, 84px);
+}
+
+/* Home button: <button id="btn-home" class="home-btn" aria-label="Home"></button>
+   Put HOME_ICON_SVG inside it (from brand.js). If it is left empty, the house is drawn by CSS.
+   It is a fixed-size round flex item: place it wherever the game's toolbar wants it. */
+.home-btn {
+  --pg-hb: #ffd3ea;
+  --pg-hb-deep: #f39cc4;
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--pg-home-size);
+  height: var(--pg-home-size);
+  min-width: 64px;
+  min-height: 64px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--pg-ink);
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, .95) 0 13%, transparent 14%),
+    linear-gradient(180deg, #fff 0%, var(--pg-hb) 72%);
+  box-shadow: 0 6px 0 var(--pg-hb-deep), 0 11px 20px rgba(120, 60, 130, .2);
+  transition: transform .18s var(--pg-bounce), box-shadow .18s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.home-btn > svg { width: 64%; height: 64%; pointer-events: none; overflow: visible; }
+.home-btn:empty::before {
+  content: "";
+  width: 64%;
+  height: 64%;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='66' y='16' width='12' height='22' rx='4' fill='%23ffd23f' stroke='%236b3a74' stroke-width='5'/%3E%3Cpath d='M22 46V82Q22 88 28 88H72Q78 88 78 82V46' fill='%23fffaf0' stroke='%236b3a74' stroke-width='6' stroke-linejoin='round'/%3E%3Cpath d='M12 50L50 16L88 50' fill='%23ff6fab' stroke='%236b3a74' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M40 88V68Q40 60 50 60Q60 60 60 68V88' fill='%238fd8ff' stroke='%236b3a74' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+@media (hover: hover) {
+  .home-btn:hover { transform: translateY(-2px) rotate(-4deg); }
+}
+.home-btn:active {
+  transform: translateY(5px) scale(.96);
+  box-shadow: 0 1px 0 var(--pg-hb-deep), 0 4px 8px rgba(120, 60, 130, .16);
+}
+.home-btn:focus { outline: none; }
+.home-btn:focus-visible { outline: 4px solid var(--pg-ink); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-btn, .home-btn:hover, .home-btn:active { transition: none; transform: none; }
+}
