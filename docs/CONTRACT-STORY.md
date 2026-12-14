@@ -46,13 +46,13 @@ Region ids in `actors` must exist on that page (`data-region` in pages.js). Acto
 and moved by a small amount, so keep motions small and pivots sensible (a wheel spins about its centre; an arm waves about the shoulder).
 
 Vocabulary (the engine implements exactly these; writers use only these):
-- SKIES: `night`, `starry-night`, `snowy-night`, `dusk`, `underwater-night`, `dreamy` (pastel night with aurora)
+- SKIES: `night`, `starry-night`, `snowy-night`, `dusk`, `underwater-night`, `dreamy` (pastel night with northern lights)
 - MUSIC: `music-box`, `harp`, `celesta`
 - picture: `breathe`, `sway`, `bob`, `float`, `rock`, `none`
 - actor move: `bob`, `sway`, `wave`, `spin`, `wag`, `flap`, `twinkle`, `pulse`, `float`, `nod`
 - doll move: `walk-in`, `walk-out`, `wave`, `dance`, `twirl`, `sit`, `yawn`, `sleep`, `idle`
 - EFFECTS: `stars`, `twinkle`, `shooting-star`, `moon`, `moon-rise`, `clouds`, `fireflies`, `snow`, `bubbles`, `sparkles`,
-  `sparkle-burst`, `hearts`, `petals`, `aurora`, `rainbow-glow`, `lanterns`, `zzz`, `dim`
+  `sparkle-burst`, `hearts`, `petals`, `northern-lights`, `rainbow-glow`, `lanterns`, `zzz`, `dim`
 
 ## scenery.js (canvas 2D, no DOM besides the passed context)
 ```js
