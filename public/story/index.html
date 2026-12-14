@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Story Time">
+  <meta name="theme-color" content="#1a1438">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Calm animated bedtime stories starring your own coloured picture and your dressed-up friend.">
+  <title>Story Time · Pulijala Games</title>
+  <meta name="claude:search" content="Story Time, game 3 of the Pulijala Games collection for young children: calm animated bedtime stories that star the child's own Color Me picture and their dressed-up Dress-Up friend. Read-aloud narration with word-by-word captions, a soft synthesized lullaby, a gentle night sky that dims to sleep, and a make-a-movie button that records the story as a video kept on the device (My Movies). Picture-only controls. Also known as a bedtime story player or animated storybook.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231f1a4a'/%3E%3Cpath d='M38 12a17 17 0 1 0 14 26A14 14 0 1 1 38 12z' fill='%23ffd98a'/%3E%3Cpath d='M17 16l1.4 3.2 3.2 1.4-3.2 1.4L17 25.2l-1.4-3.2-3.2-1.4 3.2-1.4z' fill='%23fff'/%3E%3Cpath d='M10 44c7-3 14-2.4 19 1.4 5-3.8 12-4.4 19-1.4v10c-7-3-14-2.4-19 1.4-5-3.8-12-4.4-19-1.4z' fill='%23ffb3d6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../shared/brand.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="shelf">
+  <!-- Color Me's special fills (rainbow, glitter...) for the shelf thumbnails: filled in by player.js -->
+  <svg id="fill-defs" class="fill-defs" width="0" height="0" aria-hidden="true" focusable="false"></svg>
+
+  <div class="night" aria-hidden="true">
+    <i style="--x:8%;--y:12%;--d:0s"></i><i style="--x:22%;--y:30%;--d:-1.2s"></i><i style="--x:37%;--y:8%;--d:-2.3s"></i>
+    <i style="--x:55%;--y:20%;--d:-.6s"></i><i style="--x:71%;--y:9%;--d:-3.1s"></i><i style="--x:88%;--y:26%;--d:-1.8s"></i>
+    <i style="--x:93%;--y:62%;--d:-2.7s"></i><i style="--x:4%;--y:70%;--d:-.9s"></i><i style="--x:48%;--y:88%;--d:-3.6s"></i>
+    <i style="--x:79%;--y:84%;--d:-1.5s"></i><i style="--x:28%;--y:58%;--d:-2s"></i><i style="--x:64%;--y:46%;--d:-.3s"></i>
+  </div>
+
+  <button type="button" id="btn-home" class="home-btn ctl" aria-label="Home" title="Home"></button>
+
+  <!-- ======================= the story shelf ======================= -->
+  <section id="shelf" class="screen screen-shelf" aria-label="Stories">
+    <header class="shelf-head">
+      <span class="home-space" aria-hidden="true"></span>
+      <div class="shelf-title" aria-hidden="true">
+        <svg viewBox="0 0 120 64" class="shelf-moon">
+          <path d="M54 6a26 26 0 1 0 22 40A21 21 0 1 1 54 6z" fill="#ffd98a"/>
+          <path d="M88 12l1.6 3.6 3.6 1.6-3.6 1.6L88 22.4l-1.6-3.6-3.6-1.6 3.6-1.6z" fill="#fff"/>
+          <path d="M104 30l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z" fill="#ffe7b0"/>
+          <path d="M20 14l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z" fill="#ffe7b0"/>
+        </svg>
+        <span class="shelf-name">Story Time</span>
+      </div>
+      <button type="button" id="btn-movies" class="ctl round movies-btn" aria-label="My Movies" title="My Movies">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect x="6" y="12" width="36" height="27" rx="6" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+          <path d="M6 18h36M6 33h36" stroke="#4a2f6b" stroke-width="2.4"/>
+          <path d="M11 12v6M18 12v6M25 12v6M32 12v6M39 12v6M11 33v6M18 33v6M25 33v6M32 33v6M39 33v6" stroke="#4a2f6b" stroke-width="2"/>
+          <path d="M21 21.5v8.5l7.5-4.2z" fill="#fff" stroke="#4a2f6b" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M40 4l1.2 2.8L44 8l-2.8 1.2L40 12l-1.2-2.8L36 8l2.8-1.2z" fill="#ffd98a"/>
+        </svg>
+      </button>
+    </header>
+    <div class="shelf-scroll" id="shelf-scroll">
+      <div class="shelf-grid" id="shelf-grid" role="list"></div>
+    </div>
+  </section>
+
+  <!-- ======================= the player ======================= -->
+  <section id="player" class="screen screen-player" aria-label="Story" hidden>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame">
+        <canvas id="story-canvas" aria-label="Animated story" role="img"></canvas>
+        <button type="button" id="big-play" class="big-play" aria-label="Play" title="Play" hidden>
+          <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <circle cx="50" cy="50" r="46" fill="rgba(255,236,250,.18)" stroke="#ffe7b0" stroke-width="4"/>
+            <path d="M40 30v40l32-20z" fill="#ffe7b0" stroke="#ffe7b0" stroke-width="5" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="end-panel" id="end-panel" hidden>
+          <button type="button" id="btn-replay" class="ctl round big" aria-label="Watch again" title="Watch again">
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <path d="M37 24a13 13 0 1 1-4-9.4" fill="none" stroke="#4a2f6b" stroke-width="4.4" stroke-linecap="round"/>
+              <path d="M36 6v11H25z" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" id="btn-end-shelf" class="ctl round big" aria-label="More stories" title="More stories">
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <rect x="6" y="8" width="11" height="32" rx="3" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+              <rect x="19" y="12" width="10" height="28" rx="3" fill="#b9e3ff" stroke="#4a2f6b" stroke-width="3"/>
+              <rect x="30" y="9" width="12" height="31" rx="3" fill="#ffe7b0" stroke="#4a2f6b" stroke-width="3" transform="rotate(8 36 24)"/>
+            </svg>
+          </button>
+        </div>
+        <div class="rec-dot" id="rec-dot" aria-hidden="true" hidden></div>
+      </div>
+    </div>
+
+    <div class="caption" id="caption" aria-live="polite"></div>
+
+    <nav class="controls" id="controls" aria-label="Story buttons">
+      <span class="home-space" aria-hidden="true"></span>
+      <button type="button" id="btn-back" class="ctl round" aria-label="Back to stories" title="Stories">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect x="6" y="8" width="11" height="32" rx="3" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+          <rect x="19" y="12" width="10" height="28" rx="3" fill="#b9e3ff" stroke="#4a2f6b" stroke-width="3"/>
+          <rect x="30" y="9" width="12" height="31" rx="3" fill="#ffe7b0" stroke="#4a2f6b" stroke-width="3" transform="rotate(8 36 24)"/>
+        </svg>
+      </button>
+      <span class="gap" aria-hidden="true"></span>
+      <button type="button" id="btn-read" class="ctl round" aria-label="Read aloud" title="Read aloud" aria-pressed="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <circle cx="19" cy="20" r="11" fill="#ffe2cf" stroke="#4a2f6b" stroke-width="3"/>
+          <path d="M14 25q5 4 10 0" fill="none" stroke="#4a2f6b" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="15.5" cy="18" r="1.8" fill="#4a2f6b"/><circle cx="22.5" cy="18" r="1.8" fill="#4a2f6b"/>
+          <path d="M10 44q2-11 9-11t9 11" fill="#b9e3ff" stroke="#4a2f6b" stroke-width="3" stroke-linejoin="round"/>
+          <g class="i-on" fill="none" stroke="#4a2f6b" stroke-width="2.8" stroke-linecap="round"><path d="M34 15a8 8 0 0 1 0 10"/><path d="M38.5 11a14 14 0 0 1 0 18"/></g>
+          <g class="i-off" stroke="#ff6f8f" stroke-width="3.4" stroke-linecap="round"><path d="M33 14l10 12M43 14 33 26"/></g>
+        </svg>
+      </button>
+      <button type="button" id="btn-sound" class="ctl round" aria-label="Sound on or off" title="Sound" aria-pressed="false">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path d="M7 19h7l10-8v26l-10-8H7z" fill="#fff" stroke="#4a2f6b" stroke-width="3.2" stroke-linejoin="round"/>
+          <g class="i-on" fill="none" stroke="#4a2f6b" stroke-width="3.2" stroke-linecap="round"><path d="M30 18.5a8 8 0 0 1 0 11"/><path d="M35 13.5a15 15 0 0 1 0 21"/></g>
+          <g class="i-off" stroke="#ff6f8f" stroke-width="3.6" stroke-linecap="round"><path d="M31 18l11 12M42 18 31 30"/></g>
+        </svg>
+      </button>
+      <button type="button" id="btn-record" class="ctl round rec-btn" aria-label="Make a movie" title="Make a movie" aria-pressed="false">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <g class="i-cam">
+            <rect x="5" y="14" width="27" height="22" rx="6" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+            <path d="M32 21l10-6v20l-10-6z" fill="#ffe7b0" stroke="#4a2f6b" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="14" cy="25" r="4.4" fill="#ff5f7e"/>
+          </g>
+          <g class="i-stop"><rect x="13" y="13" width="22" height="22" rx="6" fill="#ff6f8f" stroke="#4a2f6b" stroke-width="3"/></g>
+        </svg>
+      </button>
+    </nav>
+    <div class="playbar">
+        <button type="button" id="btn-play" class="ctl round play-btn" aria-label="Pause" title="Play or pause" aria-pressed="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <g class="i-pause"><rect x="13" y="11" width="8" height="26" rx="3" fill="#4a2f6b"/><rect x="27" y="11" width="8" height="26" rx="3" fill="#4a2f6b"/></g>
+          <path class="i-play" d="M16 10v28l22-14z" fill="#4a2f6b" stroke="#4a2f6b" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- ======================= My Movies ======================= -->
+  <section id="movies" class="screen screen-movies" aria-label="My Movies" hidden>
+    <header class="shelf-head">
+      <span class="home-space" aria-hidden="true"></span>
+      <button type="button" id="btn-movies-back" class="ctl round" aria-label="Back to stories" title="Stories">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect x="6" y="8" width="11" height="32" rx="3" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+          <rect x="19" y="12" width="10" height="28" rx="3" fill="#b9e3ff" stroke="#4a2f6b" stroke-width="3"/>
+          <rect x="30" y="9" width="12" height="31" rx="3" fill="#ffe7b0" stroke="#4a2f6b" stroke-width="3" transform="rotate(8 36 24)"/>
+        </svg>
+      </button>
+      <div class="shelf-title" aria-hidden="true"><span class="shelf-name">My Movies</span></div>
+      <span class="home-space" aria-hidden="true"></span>
+    </header>
+    <div class="shelf-scroll">
+      <div class="shelf-grid movies-grid" id="movies-grid" role="list"></div>
+    </div>
+  </section>
+
+  <!-- ======================= one saved movie ======================= -->
+  <section id="movie-view" class="screen screen-movie" aria-label="Movie" hidden>
+    <div class="stage"><div class="frame"><video id="movie-video" playsinline preload="auto"></video></div></div>
+    <nav class="controls" aria-label="Movie buttons">
+      <span class="home-space" aria-hidden="true"></span>
+      <button type="button" id="btn-movie-close" class="ctl round" aria-label="Back to my movies" title="My Movies">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect x="6" y="12" width="36" height="27" rx="6" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+          <path d="M6 18h36M6 33h36" stroke="#4a2f6b" stroke-width="2.4"/>
+          <path d="M21 21.5v8.5l7.5-4.2z" fill="#fff" stroke="#4a2f6b" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <span class="gap" aria-hidden="true"></span>
+      <button type="button" id="btn-movie-play" class="ctl round play-btn" aria-label="Play or pause" title="Play or pause" aria-pressed="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <g class="i-pause"><rect x="13" y="11" width="8" height="26" rx="3" fill="#4a2f6b"/><rect x="27" y="11" width="8" height="26" rx="3" fill="#4a2f6b"/></g>
+          <path class="i-play" d="M16 10v28l22-14z" fill="#4a2f6b" stroke="#4a2f6b" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <span class="gap" aria-hidden="true"></span>
+      <button type="button" id="btn-movie-save" class="ctl round grown-up" aria-label="Save to device (for grown-ups)" title="Save to device (for grown-ups)">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path d="M24 7v22" stroke="#4a2f6b" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M14 20l10 10 10-10" fill="none" stroke="#4a2f6b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 31v6a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4v-6" fill="none" stroke="#4a2f6b" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </nav>
+  </section>
+
+  <script type="module" src="js/player.js"></script>
+</body>
+</html>
