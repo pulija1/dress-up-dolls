@@ -965,7 +965,7 @@ describe("cross-game", () => {
     } finally { await close(); }
   });
 
-  test("small phones 320x568: every friend button is on screen", { todo: "BUG (minor): dress-up style.css portrait friends row overflows at 320px wide; the third friend (Zoe) is cut off the right edge" }, async () => {
+  test("small phones 320x568: every friend button is on screen", async () => {
     const { page, close } = await open({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
     try {
       await gotoDress(page);

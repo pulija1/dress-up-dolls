@@ -150,7 +150,7 @@ function paintCharacter() {
 function miniDollSvg(worn, charId = currentChar) {
   const c = charOf(charId);
   const layers = LAYER_ORDER.map((cat) => { const it = ITEM_BY_ID.get(worn?.[cat]); return it ? it.svg : ''; }).join('');
-  return `<svg class="mini-doll" viewBox="${esc(DOLL.viewBox || '0 0 300 600')}" aria-hidden="true" focusable="false">${scopeIds((c.back || '') + (c.body || ''))}${layers}</svg>`;
+  return `<svg class="mini-doll" viewBox="${esc(DOLL.viewBox || '0 0 300 600')}" aria-hidden="true" focusable="false">${scopeIds((c.back || '') + (c.body || '') + layers)}</svg>`;
 }
 
 /* ---------- pick your friend ---------- */
@@ -285,7 +285,7 @@ function renderTray(animate = true) {
     const worn = outfit.isWorn(it.id);
     const vb = Array.isArray(it.thumb) && it.thumb.length === 4 ? it.thumb.join(' ') : (DOLL.viewBox || '0 0 300 600');
     return `<button type="button" class="item${worn ? ' is-worn' : ''}" data-item-id="${esc(it.id)}" data-category="${esc(it.category)}" aria-label="${esc(it.name)}" aria-pressed="${worn}" title="${esc(it.name)}" style="--i:${i}">
-      <span class="item-card"><svg class="thumb" viewBox="${esc(vb)}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">${it.svg}</svg></span>
+      <span class="item-card"><svg class="thumb" viewBox="${esc(vb)}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">${scopeIds(it.svg, `t-${it.id}-`)}</svg></span>
       <span class="badge" aria-hidden="true">${STAR}</span>
     </button>`;
   }).join('');
@@ -505,6 +505,8 @@ const EMPTY_LOOKS = `<div class="looks-empty" aria-label="No saved looks yet">
 
 function renderLooks() {
   const looks = safe(() => storage.listLooks()) || [];
+  // The album is only as wide as the looks in it (1, 2, 3 or 4 columns).
+  looksPanel.style.setProperty('--n', String(looks.length ? Math.min(4, looks.length) : 2));
   if (!looks.length) { looksGrid.innerHTML = EMPTY_LOOKS; return; }
   looksGrid.innerHTML = looks.map((look, i) => `
     <div class="look" data-look-id="${esc(look.id)}" style="--i:${i}">
@@ -591,7 +593,70 @@ if (/\/dress-up\/(?:index\.html)?$/.test(location.pathname)) {
   }).catch(() => { /* keep our own house */ });
 }
 
+/* ---------- layout-aware order ----------
+   Keyboard (Tab) order follows what is on screen, so the DOM order of the big blocks changes with the
+   layout (the CSS grid places them; here we only reorder). Matches the media queries in style.css. */
+const topbar = $('.topbar');
+const toolsEl = $('.tools');
+const btnHome = $('#btn-home');
+const titleEl = $('.title');
+const categoriesBlock = categoriesEl;
+const MODES = [
+  ['landscape-phone', '(orientation: landscape) and (max-height: 540px)'],
+  ['landscape', '(orientation: landscape)'],
+  ['tablet', '(orientation: portrait) and (min-width: 621px)'],
+  ['phone-tiny', '(orientation: portrait) and (max-width: 340px)'],
+  ['phone-short', '(orientation: portrait) and (max-height: 760px)'],
+  ['phone', '(orientation: portrait)'],
+].map(([name, q]) => [name, window.matchMedia(q)]);
+const layoutMode = () => (MODES.find(([, mq]) => mq.matches) || ['landscape'])[0];
+
+function orderForLayout() {
+  const mode = layoutMode();
+  if (app.dataset.layout === mode) return;
+  app.dataset.layout = mode;
+  const hadFocus = document.activeElement;
+  // home: first in the top bar, or first in the action group (phone held sideways: one neat block)
+  if (mode === 'landscape-phone') { if (btnHome.parentElement !== toolsEl) toolsEl.prepend(btnHome); }
+  else if (btnHome.parentElement !== topbar || topbar.firstElementChild !== btnHome) topbar.prepend(btnHome);
+  const inTop = !['phone', 'phone-short', 'phone-tiny'].includes(mode);
+  let order;
+  if (mode === 'tablet') order = [topbar, categoriesBlock, stage, friendsEl, tray];
+  else if (mode === 'phone') order = [topbar, friendsEl, categoriesBlock, stage, tray, toolsEl];
+  else if (mode === 'phone-short' || mode === 'phone-tiny') order = [topbar, friendsEl, categoriesBlock, stage, toolsEl, tray];
+  else order = [topbar, friendsEl, stage, categoriesBlock, tray];
+  if (inTop) { if (toolsEl.parentElement !== topbar) titleEl.after(toolsEl); }
+  // Append only what is out of place (moving the stage would restart its animations).
+  const current = [...app.children].filter((el) => order.includes(el));
+  if (current.some((el, i) => el !== order[i])) {
+    for (const el of order) if (el !== stage) app.append(el);
+    // put everything that should come before the stage in front of it
+    const before = order.slice(0, order.indexOf(stage));
+    for (const el of before) app.insertBefore(el, stage);
+  }
+  if (hadFocus && hadFocus !== document.activeElement && document.contains(hadFocus)) hadFocus.focus?.({ preventScroll: true });
+}
+orderForLayout();
+for (const [, mq] of MODES) mq.addEventListener?.('change', orderForLayout);
+window.addEventListener('resize', orderForLayout);
+
 /* ---------- sound toggle ---------- */
+
+// The mute switch is shared with the other games (dressup.v1.muted). Coming Back from another game
+// (page restored from the back/forward cache) or a change in another tab: read it again.
+function refreshMute() {
+  let stored = null;
+  try { stored = localStorage.getItem('dressup.v1.muted'); } catch { return; }
+  const want = stored === '1';
+  const isMutedNow = fn(fxMod, 'isMuted') ? !!safe(fxMod.isMuted) : btnSound.getAttribute('aria-pressed') === 'true';
+  if (want === isMutedNow && btnSound.getAttribute('aria-pressed') === String(want)) return;
+  if (fn(fxMod, 'setMuted')) safe(fxMod.setMuted, want);
+  btnSound.setAttribute('aria-pressed', String(want));
+  btnSound.classList.toggle('is-muted', want);
+}
+window.addEventListener('pageshow', (e) => { if (e.persisted) refreshMute(); });
+window.addEventListener('storage', (e) => { if (e.key === null || e.key === 'dressup.v1.muted') refreshMute(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshMute(); });
 
 // fx.js owns #btn-sound (delegated click, aria-pressed="true" + .is-muted when muted).
 // main.js only wires a stand-in toggle while fx.js is missing.
