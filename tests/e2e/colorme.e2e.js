@@ -438,3 +438,51 @@ test('phone: a tap on the white paper frame or the very edge still paints; the s
   noErrors(page);
   await ctx.close();
 });
+
+test('keyboard colouring: the drawing is one tab stop, arrows move the ring, Enter colours', async () => {
+  const { ctx, page } = await play({ width: 1024, height: 768, touch: false });
+  await openPage(page);
+  await page.locator('#palette .swatch[data-color="purple"]').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#page').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await page.locator('#page .kbd-ring > *').count() > 0, 'focus ring drawn');
+  await page.keyboard.press('Enter');
+  const s1 = await saved(page, PAGES[0].id);
+  assert.equal(Object.values(s1 || {}).filter((v) => v === COLOR.purple).length, 1, 'Enter coloured one region');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(' ');
+  assert.ok(Object.keys(await saved(page, PAGES[0].id)).length >= 1);
+  noErrors(page);
+  await ctx.close();
+});
+
+for (const [w, h] of [[844, 390], [667, 375]]) {
+  test(`phone landscape ${w}x${h}: tools don't overlap, every crayon is reachable`, async () => {
+    const { ctx, page } = await play({ width: w, height: h });
+    await openPage(page);
+    const m = await page.evaluate(() => {
+      const tools = [...document.querySelectorAll('#colour .tool, #btn-home, #btn-sound')].map((b) => b.getBoundingClientRect());
+      let overlaps = 0;
+      for (let i = 0; i < tools.length; i++) for (let j = i + 1; j < tools.length; j++) {
+        const a = tools[i], b = tools[j];
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) overlaps++;
+      }
+      const off = tools.filter((r) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth).length;
+      const wrap = document.querySelector('.palette-wrap');
+      const unreachable = [];
+      for (const b of document.querySelectorAll('.swatch')) {
+        b.scrollIntoView({ block: 'nearest' });
+        const r = b.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+        if (r.top < wr.top - 1 || r.bottom > wr.bottom + 1) unreachable.push(b.dataset.color);
+      }
+      return { overlaps, off, unreachable, paper: document.querySelector('#paper').getBoundingClientRect().width };
+    });
+    assert.equal(m.overlaps, 0, 'no overlapping tools');
+    assert.equal(m.off, 0, 'tools on screen');
+    assert.deepEqual(m.unreachable, []);
+    assert.ok(m.paper >= 250, `page still big (${m.paper})`);
+    noErrors(page);
+    await ctx.close();
+  });
+}

@@ -791,7 +791,7 @@ describe("color me", () => {
     } finally { await close(); }
   });
 
-  test("storage full (setItem throws): a fresh colour is not replaced by the older saved one", { todo: "BUG: color-me app.js store.get() prefers a stale localStorage value over the newer in-memory one once setItem throws (quota full)" }, async () => {
+  test("storage full (setItem throws): a fresh colour is not replaced by the older saved one", async () => {
     const { page, close } = await open({
       reducedMotion: "reduce",
       init: () => {
@@ -814,7 +814,7 @@ describe("color me", () => {
   });
 
   for (const [w, h] of [[844, 390], [667, 375]]) {
-    test(`phone landscape ${w}x${h}: colouring tools do not overlap`, { todo: "BUG: color-me style.css landscape: .bar-nav (4 buttons) and .bar-act (3 buttons) share one column and overlap when the screen is short (sound/undo, done/clear)" }, async () => {
+    test(`phone landscape ${w}x${h}: colouring tools do not overlap`, async () => {
       const { page, close } = await open({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
       try {
         await gotoColor(page);
@@ -824,7 +824,7 @@ describe("color me", () => {
       } finally { await close(); }
     });
 
-    test(`phone landscape ${w}x${h}: every crayon can be scrolled into view`, { todo: "BUG: color-me style.css landscape .palette-wrap uses align-content:center inside overflow-y:auto, so the first rows (pink, light pink, red, orange, yellow, light green) sit above scrollTop 0 and can never be reached; use 'safe center'" }, async () => {
+    test(`phone landscape ${w}x${h}: every crayon can be scrolled into view`, async () => {
       const { page, close } = await open({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
       try {
         await gotoColor(page);

@@ -91,8 +91,9 @@ export function isWhite(v) {
 const memory = new Map();
 const store = {
   get(key) {
-    try { const v = localStorage.getItem(key); if (v !== null) return v; } catch { /* blocked */ }
-    return memory.has(key) ? memory.get(key) : null;
+    // memory first: it always holds this session's newest value, even when setItem threw (quota full)
+    if (memory.has(key)) return memory.get(key);
+    try { return localStorage.getItem(key); } catch { return null; /* blocked */ }
   },
   set(key, value) {
     memory.set(key, value);
@@ -381,6 +382,8 @@ function openPage(id) {
   inkG.innerHTML = '';
   regionsG.innerHTML = page.regions;
   linesG.innerHTML = page.lines || '';
+  kbdRegion = null;
+  kbdG.innerHTML = '';
   regionEls = new Map();
   for (const el of regionsG.querySelectorAll('[data-region]')) {
     el.dataset.orig = el.getAttribute('fill') || '#fff';
@@ -593,6 +596,111 @@ paper.addEventListener('pointerdown', (e) => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Keyboard colouring: the drawing is one tab stop; arrows move a ring  */
+/* between regions, Enter/Space colours the ringed one.                 */
+/* ------------------------------------------------------------------ */
+
+let kbdRegion = null;   // region id with the keyboard ring
+const kbdG = document.createElementNS(SVG_NS, 'g');
+kbdG.setAttribute('class', 'kbd-ring');
+kbdG.setAttribute('pointer-events', 'none');
+pageSvg.appendChild(kbdG);
+pageSvg.setAttribute('tabindex', '0');
+pageSvg.setAttribute('role', 'application');
+pageSvg.setAttribute('aria-roledescription', 'colouring picture');
+
+function screenCentre(id) {
+  const el = (regionEls.get(id) || [])[0];
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, area: r.width * r.height };
+}
+
+function drawKbdRing() {
+  kbdG.innerHTML = '';
+  const el = kbdRegion && (regionEls.get(kbdRegion) || [])[0];
+  if (!el) return;
+  const ctm = pageSvg.getScreenCTM(), elCtm = el.getScreenCTM();
+  if (!ctm || !elCtm) return;
+  const m = ctm.inverse().multiply(elCtm);
+  for (const [stroke, width, dash] of [['#fff', 12, ''], ['#ff2f8f', 6, '14 10']]) {
+    const c = el.cloneNode(true);
+    for (const a of ['class', 'data-region', 'data-orig', 'style', 'id']) c.removeAttribute(a);
+    c.setAttribute('transform', `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`);
+    c.setAttribute('fill', 'none');
+    c.setAttribute('stroke', stroke);
+    c.setAttribute('stroke-width', width);
+    c.setAttribute('stroke-linejoin', 'round');
+    if (dash) c.setAttribute('stroke-dasharray', dash);
+    kbdG.appendChild(c);
+  }
+}
+
+function setKbdRegion(id) {
+  kbdRegion = id;
+  drawKbdRing();
+  const el = (regionEls.get(id) || [])[0];
+  if (el) sound('click');
+}
+
+/** The nearest region in an arrow direction (by centre), else stay. */
+function regionInDirection(from, dx, dy) {
+  const a = screenCentre(from);
+  if (!a) return from;
+  let best = null, bestScore = Infinity;
+  for (const id of regionEls.keys()) {
+    if (id === from) continue;
+    const b = screenCentre(id);
+    if (!b) continue;
+    const vx = b.x - a.x, vy = b.y - a.y;
+    const along = vx * dx + vy * dy;
+    if (along <= 2) continue;
+    const across = Math.abs(vx * dy - vy * dx);
+    const score = along + across * 2;
+    if (score < bestScore) { bestScore = score; best = id; }
+  }
+  return best || from;
+}
+
+function firstKbdRegion() {
+  const r = pageSvg.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bestD = Infinity;
+  for (const id of regionEls.keys()) {
+    const c = screenCentre(id);
+    if (!c) continue;
+    const d = Math.hypot(c.x - cx, c.y - cy) + (c.area > r.width * r.height * 0.5 ? 1e6 : 0); // not the background
+    if (d < bestD) { bestD = d; best = id; }
+  }
+  return best;
+}
+
+pageSvg.addEventListener('focus', () => {
+  if (!current) return;
+  let kb = true;
+  try { kb = pageSvg.matches(':focus-visible'); } catch { /* old browser */ }
+  if (!kb) return; // a finger or mouse tap: no ring
+  if (!kbdRegion || !regionEls.has(kbdRegion)) kbdRegion = firstKbdRegion();
+  drawKbdRing();
+});
+pageSvg.addEventListener('blur', () => { kbdG.innerHTML = ''; });
+pageSvg.addEventListener('keydown', (e) => {
+  if (!current || e.ctrlKey || e.metaKey || e.altKey) return;
+  const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (dirs[e.key]) {
+    e.preventDefault();
+    if (!kbdRegion || !regionEls.has(kbdRegion)) setKbdRegion(firstKbdRegion());
+    else setKbdRegion(regionInDirection(kbdRegion, ...dirs[e.key]));
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (!kbdRegion || !regionEls.has(kbdRegion)) { setKbdRegion(firstKbdRegion()); return; }
+    const el = regionEls.get(kbdRegion)[0];
+    const c = regionCenter(kbdRegion) || screenCentre(kbdRegion);
+    paintAt(el, c.x, c.y);
+  }
+});
+
+/* ------------------------------------------------------------------ */
 /* Tools                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -758,6 +866,16 @@ function syncSound() {
   btnSound.setAttribute('aria-pressed', m ? 'true' : 'false');
   btnSound.classList.toggle('is-muted', m);
 }
+
+/** Mute is shared with Dress-Up: pick up a change made in another tab or before a back/forward. */
+function resyncMute() {
+  let stored = null;
+  try { stored = localStorage.getItem('dressup.v1.muted'); } catch { /* blocked */ }
+  if (stored !== null && (stored === '1') !== !!safe(isMuted)) safe(setMuted, stored === '1');
+  syncSound();
+}
+window.addEventListener('storage', (e) => { if (e.key === null || e.key === 'dressup.v1.muted') resyncMute(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) resyncMute(); });
 
 btnHome.addEventListener('click', () => { sound('click'); location.href = '../'; });
 btnSound.addEventListener('click', () => {
