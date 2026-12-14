@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Color Me">
+  <meta name="theme-color" content="#ffe0f0">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="A gentle tap-to-fill colouring game for little ones.">
+  <title>Color Me · Pulijala Games</title>
+  <meta name="claude:search" content="Color Me, a tap-to-fill colouring game for young children in the Pulijala Games collection: pick a picture, pick a crayon colour, rainbow, glitter, stripes or polka dots, and tap to fill. Picture-only controls, sparkles, soft sounds, undo, magic fill, and progress saved on the device. Also known as a colouring book or paint-by-tap game.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffe0f0'/%3E%3Cpath d='M18 46 40 14l8 6-22 32-9 3z' fill='%239a4fe0'/%3E%3Cpath d='M40 14l8 6 3-4.5c1-1.5.6-3.4-.8-4.4l-3-2c-1.4-1-3.4-.6-4.4.8z' fill='%23ff5fa2'/%3E%3Cpath d='M18 46l-1 9 9-3z' fill='%23ffd93b'/%3E%3Ccircle cx='15' cy='18' r='5' fill='%231cc0b4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../shared/brand.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="gallery">
+  <!-- Shared fills: rainbow, glitter, stripes, polka dots. Kept in one always-rendered SVG so every
+       picture (big page and gallery thumbnails) can reference them with url(#cm-...). -->
+  <svg class="fill-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="cm-rainbow" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff5f7e"/>
+        <stop offset=".18" stop-color="#ff9838"/>
+        <stop offset=".34" stop-color="#ffd93b"/>
+        <stop offset=".52" stop-color="#6fdc6a"/>
+        <stop offset=".68" stop-color="#3ec3ff"/>
+        <stop offset=".84" stop-color="#7d6bff"/>
+        <stop offset="1" stop-color="#d36bff"/>
+      </linearGradient>
+      <radialGradient id="cm-glitter-base" cx=".3" cy=".3" r="1">
+        <stop offset="0" stop-color="#ffe4f3"/>
+        <stop offset=".55" stop-color="#f3b8ff"/>
+        <stop offset="1" stop-color="#c9a7ff"/>
+      </radialGradient>
+      <pattern id="cm-glitter" width="46" height="46" patternUnits="userSpaceOnUse">
+        <rect width="46" height="46" fill="#f1c4ff"/>
+        <rect width="46" height="46" fill="url(#cm-glitter-base)" opacity=".8"/>
+        <circle cx="6" cy="8" r="2.6" fill="#fff"/>
+        <circle cx="30" cy="5" r="1.8" fill="#ffe36e"/>
+        <circle cx="19" cy="21" r="2.2" fill="#ffffff"/>
+        <circle cx="40" cy="24" r="2.8" fill="#9fe7ff"/>
+        <circle cx="9" cy="36" r="1.9" fill="#ffe36e"/>
+        <circle cx="29" cy="39" r="2.4" fill="#fff"/>
+        <circle cx="42" cy="42" r="1.4" fill="#ff7fbf"/>
+        <circle cx="2" cy="24" r="1.3" fill="#a982ff"/>
+        <path d="M33 13l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z" fill="#fff"/>
+        <path d="M13 27l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff8c4"/>
+      </pattern>
+      <pattern id="cm-stripes" width="36" height="36" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+        <rect width="36" height="36" fill="#ffffff"/>
+        <rect width="18" height="36" fill="#ff6fae"/>
+        <rect x="18" width="4" height="36" fill="#ffd0e6"/>
+      </pattern>
+      <pattern id="cm-dots" width="44" height="44" patternUnits="userSpaceOnUse">
+        <rect width="44" height="44" fill="#7fdcff"/>
+        <circle cx="11" cy="11" r="7.5" fill="#ffffff"/>
+        <circle cx="33" cy="33" r="7.5" fill="#ffffff"/>
+        <circle cx="33" cy="11" r="3" fill="#ffe36e"/>
+        <circle cx="11" cy="33" r="3" fill="#ff8fc6"/>
+      </pattern>
+      <pattern id="cm-hearts" width="48" height="48" patternUnits="userSpaceOnUse">
+        <rect width="48" height="48" fill="#ffe1ef"/>
+        <path d="M12 21s-8-4.8-8-10.2C4 8 6.1 6 8.6 6c1.5 0 2.7.7 3.4 1.9C12.7 6.7 13.9 6 15.4 6 17.9 6 20 8 20 10.8 20 16.2 12 21 12 21z" fill="#ff5fa2"/>
+        <path d="M36 45s-8-4.8-8-10.2c0-2.8 2.1-4.8 4.6-4.8 1.5 0 2.7.7 3.4 1.9.7-1.2 1.9-1.9 3.4-1.9 2.5 0 4.6 2 4.6 4.8C44 40.2 36 45 36 45z" fill="#c78bff"/>
+        <circle cx="36" cy="12" r="2.4" fill="#fff"/>
+        <circle cx="12" cy="36" r="2.4" fill="#fff"/>
+      </pattern>
+      <pattern id="cm-stars" width="52" height="52" patternUnits="userSpaceOnUse">
+        <rect width="52" height="52" fill="#4a3f9e"/>
+        <path d="M14 4l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L14 19.2l-6.1 3.4 1.4-6.8-5.1-4.7 6.9-.8z" fill="#ffd93b"/>
+        <path d="M39 28l2.2 4.8 5.2.6-3.9 3.5 1.1 5.1-4.6-2.6-4.6 2.6 1.1-5.1-3.9-3.5 5.2-.6z" fill="#ffe98a"/>
+        <circle cx="40" cy="10" r="1.8" fill="#fff"/>
+        <circle cx="10" cy="40" r="1.5" fill="#bfe9ff"/>
+        <circle cx="26" cy="47" r="1.1" fill="#fff"/>
+      </pattern>
+      <!-- gallery cards with no progress yet: the sample colouring, fading out across the page -->
+      <linearGradient id="cm-fade" x1="0" y1="0" x2="1" y2="1">
+        <stop offset=".3" stop-color="#fff"/>
+        <stop offset=".72" stop-color="#3a3a3a"/>
+      </linearGradient>
+      <mask id="cm-sample-mask" maskContentUnits="objectBoundingBox">
+        <rect width="1" height="1" fill="url(#cm-fade)"/>
+      </mask>
+    </defs>
+  </svg>
+
+  <div class="sky" aria-hidden="true">
+    <i class="blob" style="--x:4%;--y:10%;--c:#ffc2df;--s:1.1;--d:-3s"></i>
+    <i class="blob" style="--x:88%;--y:6%;--c:#d9c6ff;--s:.9;--d:-8s"></i>
+    <i class="blob" style="--x:92%;--y:78%;--c:#bfeaff;--s:1.2;--d:-1s"></i>
+    <i class="blob" style="--x:2%;--y:84%;--c:#fff0b0;--s:1;--d:-11s"></i>
+    <i class="twinkle" style="--x:12%;--y:22%;--delay:-1s"></i>
+    <i class="twinkle" style="--x:44%;--y:6%;--delay:-2.4s"></i>
+    <i class="twinkle" style="--x:78%;--y:28%;--delay:-.6s"></i>
+    <i class="twinkle" style="--x:92%;--y:58%;--delay:-3.1s"></i>
+    <i class="twinkle" style="--x:6%;--y:66%;--delay:-1.7s"></i>
+  </div>
+
+  <div class="app" id="app">
+    <!-- ============ GALLERY ============ -->
+    <section class="screen gallery" id="gallery" aria-label="Pictures to colour">
+      <header class="gallery-head">
+        <div class="slot slot-home"></div>
+        <h1 class="wordmark" aria-label="Color Me">
+          <svg class="wordmark-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            <g transform="rotate(-30 32 32)">
+              <rect x="22" y="6" width="20" height="40" rx="5" fill="#ff5fa2"/>
+              <rect x="22" y="16" width="20" height="6" fill="#fff" opacity=".7"/>
+              <rect x="22" y="34" width="20" height="6" fill="#fff" opacity=".7"/>
+              <path d="M22 46h20l-10 14z" fill="#ffd9a8"/>
+              <path d="M28.6 55.2h6.8L32 60z" fill="#ff5fa2"/>
+              <rect x="25" y="9" width="4" height="34" rx="2" fill="#fff" opacity=".35"/>
+            </g>
+            <circle cx="52" cy="14" r="6" fill="#ffd93b"/>
+            <circle cx="11" cy="50" r="5" fill="#1cc0b4"/>
+          </svg>
+          <span class="wordmark-text" aria-hidden="true"><b style="--c:#ff5fa2">C</b><b style="--c:#ff9838">o</b><b style="--c:#f5c400">l</b><b style="--c:#2fb463">o</b><b style="--c:#3a8dff">r</b>&nbsp;<b style="--c:#9a4fe0">M</b><b style="--c:#ff5fa2">e</b></span>
+        </h1>
+        <div class="slot slot-sound"></div>
+      </header>
+      <div class="gallery-scroll" id="gallery-scroll">
+        <div class="gallery-grid" id="gallery-grid" role="list"></div>
+      </div>
+    </section>
+
+    <!-- ============ COLOURING ============ -->
+    <section class="screen colour" id="colour" aria-label="Colouring" hidden>
+      <nav class="bar bar-nav" aria-label="Go">
+        <div class="slot slot-home"></div>
+        <button type="button" id="btn-gallery" class="tool tool-gallery" aria-label="Back to pictures" title="Pictures">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <rect x="6" y="6" width="16" height="16" rx="5" fill="#ffd2e6" stroke="#6b3a74" stroke-width="3"/>
+            <rect x="26" y="6" width="16" height="16" rx="5" fill="#cdeeff" stroke="#6b3a74" stroke-width="3"/>
+            <rect x="6" y="26" width="16" height="16" rx="5" fill="#fff0b8" stroke="#6b3a74" stroke-width="3"/>
+            <rect x="26" y="26" width="16" height="16" rx="5" fill="#c9f4e7" stroke="#6b3a74" stroke-width="3"/>
+          </svg>
+        </button>
+        <span class="bar-gap" aria-hidden="true"></span>
+        <div class="slot slot-sound"></div>
+        <button type="button" id="btn-done" class="tool tool-done" aria-label="All done!" title="All done!">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M24 4.5l5.6 11.6 12.8 1.7-9.3 8.9 2.3 12.7L24 33.3l-11.4 6.1 2.3-12.7-9.3-8.9 12.8-1.7z" fill="#ffd93b" stroke="#e8a200" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M16.5 23.5l5 5 10-10" fill="none" stroke="#6b3a74" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <ellipse cx="18" cy="15" rx="3" ry="1.8" fill="#fff" opacity=".8" transform="rotate(-30 18 15)"/>
+          </svg>
+        </button>
+      </nav>
+
+      <main class="board" id="board">
+        <div class="paper" id="paper">
+          <svg id="page" class="page-svg" role="img" aria-label="Picture to colour" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet">
+            <defs class="clips"></defs>
+            <g class="regions"></g>
+            <g class="ink" pointer-events="none"></g>
+            <g class="lines" pointer-events="none"></g>
+          </svg>
+        </div>
+      </main>
+
+      <nav class="bar bar-act" aria-label="Tools">
+        <button type="button" id="btn-undo" class="tool tool-undo" aria-label="Undo" title="Undo">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M14 20h17a10 10 0 0 1 0 20h-8" fill="none" stroke="#6b3a74" stroke-width="4.4" stroke-linecap="round"/>
+            <path d="M18 10 7 20l11 10z" fill="#ff9ccf" stroke="#6b3a74" stroke-width="3.4" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-clear" class="tool tool-clear" aria-label="Start over" title="Start over">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <g class="clear-idle">
+              <path d="M9 30 27 12l11 11-15 15H15z" fill="#fff" stroke="#6b3a74" stroke-width="3.2" stroke-linejoin="round"/>
+              <path d="M9 30 18 21l11 11-6 6H15z" fill="#ff9ccf" stroke="#6b3a74" stroke-width="3.2" stroke-linejoin="round"/>
+              <path d="M22 41h18" stroke="#6b3a74" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M37 6l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#ffd93b"/>
+            </g>
+            <g class="clear-armed">
+              <circle cx="24" cy="24" r="18" fill="#7ee081" stroke="#2f8f4e" stroke-width="3"/>
+              <path d="M15 24.5l6 6 12-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </svg>
+        </button>
+        <button type="button" id="btn-magic" class="tool tool-magic" aria-label="Magic colours" title="Magic!">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M9 41 29 21" stroke="#6b3a74" stroke-width="6" stroke-linecap="round"/>
+            <path d="M9 41 16 34" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+            <path d="M33 5l3.2 7.3 7.8.8-5.9 5.2 1.7 7.7L33 22l-6.8 4 1.7-7.7L22 13.1l7.8-.8z" fill="#ffc93c" stroke="#f59e0b" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M12 10l1.2 2.8L16 14l-2.8 1.2L12 18l-1.2-2.8L8 14l2.8-1.2z" fill="#ff8fc6"/>
+            <path d="M42 32l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#7fdcff"/>
+          </svg>
+        </button>
+      </nav>
+
+      <div class="palette-wrap">
+        <div class="palette" id="palette" role="group" aria-label="Colours"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- the two buttons that live on both screens (moved into the right .slot by app.js) -->
+  <div class="parked" hidden>
+    <button type="button" id="btn-home" class="home-btn tool tool-home" aria-label="Home" title="Home">
+      <span class="home-icon" aria-hidden="true"></span>
+    </button>
+    <button type="button" id="btn-sound" class="tool tool-sound" aria-label="Sound on or off" aria-pressed="false" title="Sound">
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <path d="M7 19h7l10-8v26l-10-8H7z" fill="#fff" stroke="#6b3a74" stroke-width="3.2" stroke-linejoin="round"/>
+        <g class="sound-waves" fill="none" stroke="#6b3a74" stroke-width="3.2" stroke-linecap="round">
+          <path d="M30 18.5a8 8 0 0 1 0 11"/>
+          <path d="M35 13.5a15 15 0 0 1 0 21"/>
+        </g>
+        <g class="sound-off" stroke="#ff5f7e" stroke-width="3.6" stroke-linecap="round">
+          <path d="M31 18l11 12M42 18 31 30"/>
+        </g>
+      </svg>
+    </button>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
