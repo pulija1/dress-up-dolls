@@ -183,11 +183,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .hub-top {
   display: flex;
   justify-content: center;
-  padding-top: clamp(4px, 1.6vh, 22px);
+  padding-top: clamp(4px, 2vh, 48px);
 }
 .hub-logo {
   margin: 0;
-  width: min(78vw, 430px, 52vh);
+  width: min(78vw, 52vh);   /* grows with big screens */
   line-height: 0;
   animation: logoFloat 6s ease-in-out infinite;
 }
@@ -198,11 +198,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 
 .picker {
-  --b: min(44vh, 34vw, 380px);       /* bubble diameter */
+  --b: min(46vh, 34vw);              /* bubble diameter, scales with the screen */
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(28px, 8vw, 120px);
+  gap: clamp(28px, 8vw, 220px);
   min-height: 0;
   padding-bottom: clamp(6px, 3vh, 40px);
 }
@@ -351,12 +351,12 @@ html.splash-on .picker:not(.go) .game { scale: 0; }
   position: absolute;
   right: 1%;
   top: 3%;
-  width: clamp(44px, calc(var(--b) * .22), 72px);
-  height: clamp(44px, calc(var(--b) * .22), 72px);
+  width: clamp(44px, calc(var(--b) * .22), 120px);
+  height: clamp(44px, calc(var(--b) * .22), 120px);
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: clamp(26px, calc(var(--b) * .13), 44px);
+  font-size: clamp(26px, calc(var(--b) * .13), 74px);
   font-weight: 900;
   line-height: 1;
   color: #fff;
@@ -369,7 +369,7 @@ html.splash-on .picker:not(.go) .game { scale: 0; }
 }
 
 .name {
-  font-size: clamp(22px, calc(var(--b) * .12), 42px);
+  font-size: clamp(22px, calc(var(--b) * .11), 64px);
   font-weight: 900;
   letter-spacing: .01em;
   line-height: 1.05;
@@ -387,7 +387,18 @@ html.splash-on .picker:not(.go) .game { scale: 0; }
 }
 .game:active .bubble,
 .game.is-pressed .bubble { transform: scale(1.06, .9); transition-duration: .1s; }
-.game:focus-visible .bubble { outline: 5px solid var(--pg-ink); outline-offset: 8px; }
+.game:focus-visible { outline: none; }
+/* keyboard focus: a bold double ring (white, then the game's colour) plus a ringed name pill */
+.game:focus-visible .halo {
+  opacity: 1;
+  box-shadow:
+    0 0 0 clamp(6px, calc(var(--b) * .025), 12px) #fff,
+    0 0 0 clamp(12px, calc(var(--b) * .05), 24px) var(--c-deep),
+    0 0 clamp(20px, calc(var(--b) * .1), 48px) clamp(12px, calc(var(--b) * .05), 24px) color-mix(in srgb, var(--c) 55%, transparent);
+}
+.game:focus-visible .name {
+  box-shadow: 0 0 0 4px #fff, 0 0 0 9px var(--c-deep), 0 8px 18px rgba(120, 60, 130, .2);
+}
 
 /* tapped: quick pop before we go */
 .game.is-popping .bubble { animation: bubblePop .26s ease-in forwards, bob 4.2s ease-in-out calc(var(--n) * -2.1s) infinite; }
