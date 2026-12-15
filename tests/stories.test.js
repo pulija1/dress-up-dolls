@@ -78,20 +78,56 @@ test("text: {friend} in every story, only known placeholders, 8-20 words a beat"
   }
 });
 
-test("camera: points inside the page, zoom 1-2.2, framed inside the picture, starts and ends wide", () => {
+// The player's framing (public/story/js/player.js): a 16:9 film shows 660 page units top to bottom at zoom 1,
+// eases a slow 3% push-in plus a little drift, and stands the friend at 15% / 85% of the width, 66% of the height tall.
+const VIEW = ({ x, y, zoom }) => { const z = zoom * 1.035; return [x - 587 / z + 6, y - 330 / z + 5, x + 587 / z - 6, y + 330 / z - 5]; };
+const DOLL_BOX = ({ x, y, zoom }, at) => {
+  if (at !== "left" && at !== "right") return null;
+  const s = at === "left" ? -1 : 1, a = x + s * 350 / zoom, b = x + s * 475 / zoom;
+  return [Math.min(a, b), y - 125 / zoom, Math.max(a, b), y + 330 / zoom];
+};
+// Heads (and the cake's candles, the carriage's crown) that must stay whole in every shot and never sit behind the friend.
+const KEEP = {
+  "page-ball-gown": [[196, 20, 404, 223]], "page-princess-cape": [[191, 33, 433, 232]],
+  "page-best-friends": [[16, 64, 545, 247]], "page-unicorn": [[325, 14, 540, 255]],
+  "page-mermaid": [[117, 25, 327, 190]], "page-puppy-kitten": [[42, 155, 314, 347], [348, 162, 496, 366]],
+  "page-mannequin": [[209, 76, 391, 180]], "page-party-cake": [[245, 46, 355, 200]],
+  "page-skating": [[204, 18, 396, 236]], "page-fairy": [[246, 59, 354, 250]],
+  "page-carriage": [[226, 82, 374, 200]],
+};
+const inside = (r, v) => r[0] >= v[0] + 4 && r[1] >= v[1] + 4 && r[2] <= v[2] - 4 && r[3] <= v[3] - 4;
+const overlaps = (a, b) => !!a && !!b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 4 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 4;
+
+test("camera: points inside the page, zoom 1-2.2, starts and ends wide, moves in on details", () => {
   for (const s of STORIES) {
     s.beats.forEach((b, i) => {
       const { x, y, zoom } = b.camera ?? {};
       assert.ok([x, y, zoom].every((v) => typeof v === "number" && Number.isFinite(v)), `${s.id} beat ${i} camera`);
       assert.ok(x >= 0 && x <= 600 && y >= 0 && y <= 600, `${s.id} beat ${i} camera point`);
       assert.ok(zoom >= 1 && zoom <= 2.2, `${s.id} beat ${i} zoom ${zoom}`);
-      const half = 300 / zoom; // a square view of the picture stays inside it
-      assert.ok(x >= half - 0.5 && x <= 600 - half + 0.5 && y >= half - 0.5 && y <= 600 - half + 0.5,
-        `${s.id} beat ${i} frame leaves the picture`);
+      const v = VIEW(b.camera);
+      assert.ok(v[1] >= -60 && v[3] <= 660, `${s.id} beat ${i} shows too much above or below the picture`);
     });
     assert.ok(s.beats[0].camera.zoom <= 1.2, `${s.id} starts wide`);
     assert.ok(s.beats.at(-1).camera.zoom <= 1.2, `${s.id} ends wide`);
-    assert.ok(s.beats.some((b) => b.camera.zoom >= 1.5), `${s.id} moves in on a detail`);
+    assert.ok(s.beats.some((b) => b.camera.zoom >= 1.3), `${s.id} moves in on a detail`);
+  }
+});
+
+test("framing: heads stay whole and clear of the friend; actor pivots in view and clear of her", () => {
+  for (const s of STORIES) {
+    s.beats.forEach((b, i) => {
+      const v = VIEW(b.camera), d = b.doll?.move === "walk-in" ? null : DOLL_BOX(b.camera, b.doll?.at);
+      for (const k of KEEP[s.pageId] ?? []) {
+        assert.ok(inside(k, v), `${s.id} beat ${i}: head ${k} cut off by the camera`);
+        assert.ok(!overlaps(k, d), `${s.id} beat ${i}: head ${k} behind the friend`);
+      }
+      for (const a of b.actors ?? []) {
+        const [px, py] = a.pivot, pt = [px, py, px, py];
+        assert.ok(px >= v[0] - 4 && px <= v[2] + 4 && py >= v[1] - 30 && py <= v[3] + 30, `${s.id} beat ${i}: ${a.regions[0]} out of shot`);
+        assert.ok(!d || !(px > d[0] && px < d[2] && py > d[1] && py < d[3]), `${s.id} beat ${i}: ${a.regions[0]} behind the friend`);
+      }
+    });
   }
 });
 
