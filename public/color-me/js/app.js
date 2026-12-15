@@ -460,7 +460,10 @@ function finishAllRipples() {
 function ripple(el, newFill, oldFill, clientX, clientY) {
   if (ripples.has(el)) ripples.get(el)();
   if (reduced()) return;
-  const ctm = pageSvg.getScreenCTM();
+  // The ink is drawn right after the tapped shape (in the same group), so every part painted on top of
+  // it still covers the ink. Drawn above all regions, tapping the background flooded the whole picture.
+  const parent = el.parentNode;
+  const ctm = parent && parent.getScreenCTM ? parent.getScreenCTM() : pageSvg.getScreenCTM();
   const elCtm = el.getScreenCTM && el.getScreenCTM();
   if (!ctm || !elCtm) return;
   const inv = ctm.inverse();
@@ -491,7 +494,9 @@ function ripple(el, newFill, oldFill, clientX, clientY) {
   ring.setAttribute('fill', 'none');
   ring.setAttribute('stroke', '#fff');
   g.append(ink, ring);
-  inkG.appendChild(g);
+  g.setAttribute('pointer-events', 'none');
+  g.setAttribute('class', 'ink-ripple');
+  el.after(g);
   el.style.fill = oldFill;       // keep showing the old colour underneath until the ink covers it
 
   const dur = Math.min(520, 240 + R * 0.35);
