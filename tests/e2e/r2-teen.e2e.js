@@ -557,7 +557,7 @@ describe("dress-up friends", () => {
           }
         }
       }
-      assert.deepEqual(counts, { dresses: 19, hats: 12, glasses: 11, necklaces: 11, shoes: 12, bags: 10 });
+      assert.deepEqual(counts, { dresses: 24, hats: 17, glasses: 16, necklaces: 16, shoes: 17, bags: 15 });
       assert.deepEqual(problems, []);
       assert.deepEqual(errors, []);
     } finally { await close(); }
