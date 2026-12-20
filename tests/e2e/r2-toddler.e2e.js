@@ -712,7 +712,7 @@ test('color-me: undo many more times than there are fills, start over (two taps)
     await page.touchscreen.tap(box.x + box.width * 0.05, box.y + box.height * 0.5);
     await page.waitForTimeout(200);
     await tapEl(page, page.locator('#btn-clear'));
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(600); // a confirm within 0.5 s counts as an accidental double-tap
     assert.ok(changedCount(white, await fills(page)) >= 1, 'one tap on start over does not wipe the picture');
     await tapEl(page, page.locator('#btn-clear'));
     await page.waitForTimeout(700);

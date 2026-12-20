@@ -20,7 +20,11 @@ const FALLBACK_HOME_ICON = `<svg viewBox="0 0 48 48" aria-hidden="true" focusabl
 
 // Pages (COLOR-ART) and brand (HUB) are built in parallel: never let a missing file break the game.
 const load = (p) => import(p).catch((err) => { console.warn(`[color-me] ${p} not ready:`, err && err.message); return {}; });
-const [pagesMod, brandMod] = await Promise.all([load('./pages.js'), load('../../shared/brand.js')]);
+const [pagesMod, brandMod, storiesMod] = await Promise.all([load('./pages.js'), load('../../shared/brand.js'), load('../../story/js/stories.js')]);
+// pages that have a Story Time story (new pages may not have one yet): only those get the story buttons
+const STORY_PAGES = new Set((Array.isArray(storiesMod.STORIES) ? storiesMod.STORIES : [])
+  .map((st) => st && st.pageId).filter((id) => typeof id === 'string'));
+const hasStory = (pageId) => STORY_PAGES.has(pageId);
 
 /* ------------------------------------------------------------------ */
 /* Palette                                                             */
@@ -124,8 +128,19 @@ function loadFills(page) {
 }
 function saveFills(page, fills) {
   if (!page) return;
-  if (Object.keys(fills).length === 0) store.remove(KEY_PREFIX + page.id);
+  if (Object.keys(fills).length === 0) { store.remove(KEY_PREFIX + page.id); setDone(page.id, false); }
   else store.set(KEY_PREFIX + page.id, JSON.stringify(fills));
+}
+/* "All done!" pages: { pageId: true } in colorme.v1.done (white snow/clouds can still be finished) */
+const DONE_KEY = KEY_PREFIX + 'done';
+function doneSet() {
+  try { const o = JSON.parse(store.get(DONE_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
+}
+function setDone(pageId, on) {
+  const o = doneSet();
+  if (!!o[pageId] === !!on) return;
+  if (on) o[pageId] = true; else delete o[pageId];
+  store.set(DONE_KEY, JSON.stringify(o));
 }
 /** 0..1: how much of the page is coloured (non-white) */
 function progress(page, fills) {
@@ -163,6 +178,15 @@ const btnClear = $('#btn-clear');
 const btnMagic = $('#btn-magic');
 const btnDone = $('#btn-done');
 const btnStory = $('#btn-story');
+const btnZoom = $('#btn-zoom');
+// the paper's frame (mat) is painted with the current crayon, special fills included
+const rimSvg = document.createElementNS(SVG_NS, 'svg');
+rimSvg.setAttribute('class', 'rim');
+rimSvg.setAttribute('aria-hidden', 'true');
+rimSvg.setAttribute('focusable', 'false');
+rimSvg.innerHTML = '<rect class="rim-fill" width="100%" height="100%"/><rect class="rim-shine" width="100%" height="100%"/>';
+const rimFill = rimSvg.querySelector('.rim-fill');
+paper.insertBefore(rimSvg, paper.firstChild);
 const btnStoryOffer = $('#btn-story-offer');
 
 // the special fills' gradients/patterns live in fills.js (shared with Story Time): put them in the page once
@@ -188,6 +212,7 @@ let selected = COLORS[0].fill;
 let regionEls = new Map();   // regionId -> [elements]
 let magicRun = null;         // { timers: [], entry }
 let clearArmTimer = 0;
+let clearArmedAt = 0;
 let celebrating = false;
 let clipSeq = 0;
 const ripples = new Map();   // element -> finish()
@@ -222,7 +247,9 @@ function buildPalette() {
 
 function syncPalette() {
   for (const b of $$('.swatch', palette)) b.setAttribute('aria-pressed', b.dataset.fill === selected ? 'true' : 'false');
-  colour.style.setProperty('--sel', SPECIAL_FILLS.has(selected) ? '#ff9ccf' : selected);
+  const sp = SPECIALS.find((x) => x.fill === selected);
+  colour.style.setProperty('--sel', sp ? sp.tint : selected);
+  rimFill.setAttribute('fill', selected);
 }
 
 palette.addEventListener('click', (e) => {
@@ -260,7 +287,7 @@ function cardInner(page) {
   const saved = loadFills(page);
   const started = Object.keys(saved).length > 0;
   const shown = started ? saved : (page.sample && typeof page.sample === 'object' ? page.sample : {});
-  const p = started ? progress(page, saved) : 0;
+  const p = started ? (doneSet()[page.id] ? 1 : progress(page, saved)) : 0;
   return {
     started, p,
     html: `<span class="card-paper" style="--ar:${viewBoxRatio(page.viewBox)}">
@@ -291,6 +318,9 @@ function renderCard(card, page) {
 
 function buildGallery() {
   galleryGrid.innerHTML = '';
+  galleryGrid.classList.remove('is-settled');
+  // after the first fly-in, cards stay put (re-showing the gallery would otherwise replay cardIn)
+  setTimeout(() => galleryGrid.classList.add('is-settled'), reduced() ? 0 : Math.min(PAGES.length, 15) * 45 + 700);
   if (!PAGES.length) {
     galleryGrid.innerHTML = `<div class="empty" role="listitem">
       <svg viewBox="0 0 200 160" aria-hidden="true" focusable="false">
@@ -309,7 +339,7 @@ function buildGallery() {
     card.dataset.page = page.id;
     card.setAttribute('role', 'listitem');
     card.setAttribute('aria-label', page.name || page.id);
-    card.style.setProperty('--i', i);
+    card.style.setProperty('--i', Math.min(i, 14)); // 25+ pages: the fly-in never drags on
     renderCard(card, page);
     galleryGrid.appendChild(card);
   });
@@ -371,7 +401,7 @@ function showGallery({ highlight } = {}) {
 /** After "all done!": a big glowing "watch my story" button with the finished picture on it. */
 function offerStory(pageId) {
   const page = PAGE_BY_ID.get(pageId);
-  if (!page) return;
+  if (!page || !hasStory(pageId)) { hideStoryOffer(); return; }
   const thumb = $('.story-offer-thumb', btnStoryOffer);
   const card = galleryGrid.querySelector(`.page-card[data-page="${CSS.escape(pageId)}"] .card-svg`);
   thumb.innerHTML = '';
@@ -402,10 +432,11 @@ function openPage(id) {
   disarmClear();
   finishAllRipples();
   hideStoryOffer();
+  btnStory.hidden = !hasStory(page.id);
   current = page;
   fills = loadFills(page);
   history = [];
-  pageSvg.setAttribute('viewBox', page.viewBox);
+  resetZoom(page);
   pageSvg.setAttribute('aria-label', page.name || 'Picture to colour');
   paper.style.setProperty('--ar', viewBoxRatio(page.viewBox));
   clipDefs.innerHTML = '';
@@ -595,32 +626,47 @@ function paintAt(el, x, y) {
   sound(SPECIAL_FILLS.has(fill) ? 'drop' : 'pop');
 }
 
-/** The region under a viewport point; taps on the paper's white frame, the very edge, or a gap are
- *  clamped into the drawing and nudged around until they land on a region. */
+/** For a tap that missed the drawing (the paper's frame, the clipped corners, a gap): the visible part
+ *  nearest to the finger. Searches rings around the tap inside the picture; points hidden under an
+ *  outline don't count (the outlines are made hit-testable for the search only). */
 function regionNear(x, y) {
   const r = pageSvg.getBoundingClientRect();
   if (!r.width || !r.height) return null;
-  const cx = Math.min(r.right - 2, Math.max(r.left + 2, x));
-  const cy = Math.min(r.bottom - 2, Math.max(r.top + 2, y));
-  const hitAt = (px, py) => {
-    if (px < r.left + 1 || px > r.right - 1 || py < r.top + 1 || py > r.bottom - 1) return null;
+  const inR = (px, py) => px >= r.left + 1 && px <= r.right - 1 && py >= r.top + 1 && py <= r.bottom - 1;
+  const look = (px, py) => {
+    if (!inR(px, py)) return null;
     const hit = document.elementFromPoint(px, py);
-    const el = hit && hit.closest ? hit.closest('[data-region]') : null;
+    if (!hit || linesG.contains(hit)) return null;          // under ink: not a visible part
+    const el = hit.closest ? hit.closest('[data-region]') : null;
     return el && regionsG.contains(el) ? el : null;
   };
-  let el = hitAt(cx, cy);
-  for (let d = 3; !el && d <= 24; d += 3) {
-    for (let k = 0; k < 8 && !el; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      el = hitAt(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+  const prev = linesG.style.pointerEvents;
+  linesG.style.pointerEvents = 'visiblePainted';
+  try {
+    const dx = Math.max(r.left + 1 - x, 0, x - (r.right - 1)), dy = Math.max(r.top + 1 - y, 0, y - (r.bottom - 1));
+    const start = Math.max(0, Math.floor(Math.hypot(dx, dy)) - 1);
+    for (let d = start; d <= start + 40; d += 1.5) {
+      let best = null;
+      const n = d < 1 ? 1 : Math.min(48, Math.max(12, Math.round(d * 1.5)));
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+        const el = look(px, py);
+        if (el) { best = { el, x: px, y: py }; break; }
+      }
+      if (best) return best;
     }
+    // last resort: straight into the picture
+    const cx = Math.min(r.right - 3, Math.max(r.left + 3, x)), cy = Math.min(r.bottom - 3, Math.max(r.top + 3, y));
+    const el = look(cx, cy);
+    return el ? { el, x: cx, y: cy } : null;
+  } finally {
+    linesG.style.pointerEvents = prev;
   }
-  return el ? { el, x: cx, y: cy } : null;
 }
 
-paper.addEventListener('pointerdown', (e) => {
-  if (e.button > 0) return;
-  let x = e.clientX, y = e.clientY;
+/** Colour the part exactly under (x, y) (frame/edge taps go to the nearest part). */
+function tapAt(x, y) {
   // Use the shape exactly under the finger. On touch screens the browser may "snap" e.target to a
   // nearby shape (touch adjustment), which coloured a neighbouring part instead of a small one.
   const under = document.elementFromPoint(x, y);
@@ -630,9 +676,115 @@ paper.addEventListener('pointerdown', (e) => {
     if (!near) return;
     ({ el, x, y } = near);
   }
-  e.preventDefault();
   paintAt(el, x, y);
+}
+
+/* ------------------------------------------------------------------ */
+/* Zoom: 2x by narrowing the svg's viewBox, so hit testing stays exact. */
+/* Zoomed: a one-finger drag pans (never colours); a tap colours.       */
+/* ------------------------------------------------------------------ */
+
+const ZOOM = 2;
+const PAN_SLOP = 10;           // px a finger may wobble and still count as a tap
+const view = { x: 0, y: 0, w: 600, h: 600, base: { x: 0, y: 0, w: 600, h: 600 }, z: 1, anim: 0 };
+let gesture = null;            // { id, x0, y0, panning, vx, vy }
+
+function parseViewBox(vb) {
+  const n = String(vb).trim().split(/[\s,]+/).map(Number);
+  return n.length === 4 && n.every(Number.isFinite) && n[2] > 0 && n[3] > 0 ? { x: n[0], y: n[1], w: n[2], h: n[3] } : { x: 0, y: 0, w: 600, h: 600 };
+}
+function clampView(v) {
+  const b = view.base;
+  return { ...v, x: Math.min(b.x + b.w - v.w, Math.max(b.x, v.x)), y: Math.min(b.y + b.h - v.h, Math.max(b.y, v.y)) };
+}
+function applyView(v) {
+  view.x = v.x; view.y = v.y; view.w = v.w; view.h = v.h;
+  pageSvg.setAttribute('viewBox', `${+v.x.toFixed(2)} ${+v.y.toFixed(2)} ${+v.w.toFixed(2)} ${+v.h.toFixed(2)}`);
+  if (kbdRegion) drawKbdRing();
+}
+function animateView(to, dur = 380) {
+  cancelAnimationFrame(view.anim);
+  to = clampView(to);
+  if (reduced() || dur <= 0) { applyView(to); return; }
+  const from = { x: view.x, y: view.y, w: view.w, h: view.h };
+  const t0 = performance.now();
+  const step = (now) => {
+    const t = Math.max(0, Math.min(1, (now - t0) / dur));
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    applyView({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e });
+    if (t < 1) view.anim = requestAnimationFrame(step);
+  };
+  view.anim = requestAnimationFrame(step);
+}
+function syncZoomButton() {
+  btnZoom.setAttribute('aria-pressed', view.z > 1 ? 'true' : 'false');
+  btnZoom.setAttribute('aria-label', view.z > 1 ? 'Zoom out' : 'Zoom in');
+  paper.classList.toggle('is-zoomed', view.z > 1);
+}
+/** Zoom to `z` around a point in picture units (default: the middle of what is on screen). */
+function setZoom(z, at, dur) {
+  const b = view.base;
+  const cx = at ? at.x : view.x + view.w / 2, cy = at ? at.y : view.y + view.h / 2;
+  const w = b.w / z, h = b.h / z;
+  view.z = z;
+  syncZoomButton();
+  animateView({ x: cx - w / 2, y: cy - h / 2, w, h }, dur);
+}
+function resetZoom(page) {
+  cancelAnimationFrame(view.anim);
+  gesture = null;
+  view.base = parseViewBox(page ? page.viewBox : pageSvg.getAttribute('viewBox'));
+  view.z = 1;
+  applyView({ ...view.base });
+  syncZoomButton();
+}
+function toUser(x, y) {
+  const ctm = pageSvg.getScreenCTM();
+  return ctm ? new DOMPoint(x, y).matrixTransform(ctm.inverse()) : { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+}
+
+paper.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  e.preventDefault();
+  if (view.z <= 1) { tapAt(e.clientX, e.clientY); return; }   // not zoomed: colour at once
+  if (gesture) return;                                           // one finger at a time, no pinch
+  cancelAnimationFrame(view.anim);
+  gesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, panning: false, vx: view.x, vy: view.y };
+  try { paper.setPointerCapture(e.pointerId); } catch { /* ignore */ }
 });
+paper.addEventListener('pointermove', (e) => {
+  if (!gesture || e.pointerId !== gesture.id) return;
+  const dx = e.clientX - gesture.x0, dy = e.clientY - gesture.y0;
+  if (!gesture.panning && Math.hypot(dx, dy) < PAN_SLOP) return;
+  gesture.panning = true;
+  paper.classList.add('is-panning');
+  const r = pageSvg.getBoundingClientRect();
+  const k = Math.max(view.w / r.width, view.h / r.height);   // picture units per screen px (meet)
+  applyView(clampView({ x: gesture.vx - dx * k, y: gesture.vy - dy * k, w: view.w, h: view.h }));
+});
+function endGesture(e, cancelled) {
+  if (!gesture || e.pointerId !== gesture.id) return;
+  const g = gesture;
+  gesture = null;
+  paper.classList.remove('is-panning');
+  try { paper.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+  if (!cancelled && !g.panning) tapAt(g.x0, g.y0);              // a tap: colour exactly where it went down
+}
+paper.addEventListener('pointerup', (e) => endGesture(e, false));
+paper.addEventListener('pointercancel', (e) => endGesture(e, true));
+
+function toggleZoom() {
+  if (!current) return;
+  bump(btnZoom);
+  sound(view.z > 1 ? 'remove' : 'pick');
+  if (view.z > 1) setZoom(1);
+  else {
+    // zoom towards the part the keyboard ring is on, else the middle
+    let at = null;
+    if (kbdRegion) { const c = screenCentre(kbdRegion); if (c) at = toUser(c.x, c.y); }
+    setZoom(ZOOM, at);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Keyboard colouring: the drawing is one tab stop; arrows move a ring  */
@@ -676,6 +828,13 @@ function drawKbdRing() {
 }
 
 function setKbdRegion(id) {
+  if (view.z > 1 && id) {          // zoomed: glide so the ringed part is in view
+    const c = screenCentre(id), r = pageSvg.getBoundingClientRect();
+    if (c && (c.x < r.left || c.x > r.right || c.y < r.top || c.y > r.bottom)) {
+      const u = toUser(c.x, c.y);
+      animateView({ x: u.x - view.w / 2, y: u.y - view.h / 2, w: view.w, h: view.h }, 300);
+    }
+  }
   kbdRegion = id;
   drawKbdRing();
   const el = (regionEls.get(id) || [])[0];
@@ -788,12 +947,14 @@ function clearPage() {
   if (!btnClear.classList.contains('is-armed')) {
     if (Object.keys(fills).length === 0 && !magicRun) { bump(btnClear, 'nope'); return; }
     btnClear.classList.add('is-armed');
+    clearArmedAt = performance.now();
     btnClear.setAttribute('aria-label', 'Yes, start over');
     sound('click');
     clearTimeout(clearArmTimer);
     clearArmTimer = setTimeout(disarmClear, 3500);
     return;
   }
+  if (performance.now() - clearArmedAt < 500) return; // a toddler's double-tap: wait for a real second tap
   disarmClear();
   cancelMagic();
   finishAllRipples();
@@ -879,6 +1040,7 @@ function done() {
   finishAllRipples();
   celebrating = true;
   document.body.classList.add('is-celebrating');
+  if (view.z > 1) setZoom(1);
   bump(btnDone);
   sound('tada');
   if (typeof fxAll.confetti === 'function') safe(fxAll.confetti);
@@ -894,6 +1056,8 @@ function done() {
     ], { duration: 900, easing: 'ease-in-out' }));
   }
   const id = current.id;
+  saveFills(current, fills);
+  if (Object.keys(fills).length) setDone(id, true);
   setTimeout(() => {
     if (!celebrating) return;
     showGallery({ highlight: id });
@@ -928,7 +1092,8 @@ btnUndo.addEventListener('click', undo);
 btnClear.addEventListener('click', clearPage);
 btnMagic.addEventListener('click', magicFill);
 btnDone.addEventListener('click', done);
-btnStory.addEventListener('click', () => { if (current) { saveFills(current, fills); goStory(current.id); } });
+btnZoom.addEventListener('click', toggleZoom);
+btnStory.addEventListener('click', () => { if (current && hasStory(current.id)) { saveFills(current, fills); goStory(current.id); } });
 btnStoryOffer.addEventListener('click', () => goStory(btnStoryOffer.dataset.page));
 
 /* ------------------------------------------------------------------ */

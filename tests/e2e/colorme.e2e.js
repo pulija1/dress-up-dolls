@@ -230,6 +230,9 @@ test('start over needs two taps, and can be undone', async () => {
   await page.locator('#btn-clear').click();
   assert.equal(await page.locator('#btn-clear.is-armed').count(), 1, 'first tap arms');
   assert.equal(await fillOf(page, regs[0].id), COLOR.red, 'first tap does not clear');
+  await page.locator('#btn-clear').click();   // an instant double-tap is ignored
+  assert.equal(await fillOf(page, regs[0].id), COLOR.red, 'double-tap does not clear');
+  await page.waitForTimeout(600);
   await page.locator('#btn-clear').click();
   for (const r of regs) assert.ok(isWhite(await fillOf(page, r.id)), `${r.id} cleared`);
   assert.equal(await saved(page, PAGES[0].id), null);
@@ -526,5 +529,118 @@ test('story button opens this picture\'s story; after "all done!" the story is o
   await page.screenshot({ path: `${SHOTS}/story-offer.png` });
   await offer.click();
   await page.waitForURL(want, { timeout: 5000 });
+  await ctx.close();
+});
+
+/** The svg viewBox as numbers. */
+const viewBoxOf = (page) => page.evaluate(() => document.querySelector('#page').getAttribute('viewBox').split(/[\s,]+/).map(Number));
+
+test('phones: the picture is (nearly) full width', async () => {
+  for (const [w, h] of [[390, 844], [360, 640], [412, 915]]) {
+    const { ctx, page } = await play({ width: w, height: h });
+    await openPage(page);
+    const r = await page.locator('#page').boundingBox();
+    assert.ok(r.width >= w - 40, `${w}x${h}: drawing ${Math.round(r.width)}px wide`);
+    assert.ok(r.x >= 0 && r.x + r.width <= w && r.y + r.height <= h, 'on screen');
+    noErrors(page);
+    await ctx.close();
+  }
+});
+
+test('zoom: 2x, one-finger drag pans without colouring, a tap colours exactly the part under the finger', async () => {
+  const { ctx, page } = await play({ width: 390, height: 844 });
+  await openPage(page);
+  const zoom = page.locator('#btn-zoom');
+  const zb = await zoom.boundingBox();
+  assert.ok(zb.width >= 64 && zb.height >= 64, 'zoom button >= 64px');
+  const vb0 = await viewBoxOf(page);
+  await page.touchscreen.tap(zb.x + zb.width / 2, zb.y + zb.height / 2);
+  await page.waitForTimeout(600);
+  assert.equal(await zoom.getAttribute('aria-pressed'), 'true');
+  const vb1 = await viewBoxOf(page);
+  assert.ok(Math.abs(vb1[2] - vb0[2] / 2) < 0.5 && Math.abs(vb1[3] - vb0[3] / 2) < 0.5, `zoomed 2x: ${vb1}`);
+
+  // drag with one finger: the view pans, nothing gets coloured
+  await pick(page, 'red');
+  const box = await page.locator('#page').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const s = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await touch('touchStart', cx, cy);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', cx + i * 12, cy + i * 10);
+  await touch('touchEnd');
+  await page.waitForTimeout(300);
+  const vb2 = await viewBoxOf(page);
+  assert.ok(vb2[0] < vb1[0] - 5 && vb2[1] < vb1[1] - 5, `panned: ${vb1} -> ${vb2}`);
+  assert.equal(await saved(page, PAGES[0].id), null, 'a drag never colours');
+
+  // a tap while zoomed colours exactly the part under the finger
+  const [a] = await tappableRegions(page, 1);
+  await page.touchscreen.tap(a.x, a.y);
+  await page.waitForTimeout(100);
+  assert.equal(await fillOf(page, a.id), COLOR.red, `tapped ${a.id} while zoomed`);
+  assert.deepEqual(Object.keys(await saved(page, PAGES[0].id)), [a.id], 'only that part');
+
+  // zoom out again; reopening a page starts unzoomed
+  await page.touchscreen.tap(zb.x + zb.width / 2, zb.y + zb.height / 2);
+  await page.waitForTimeout(600);
+  assert.deepEqual(await viewBoxOf(page), vb0);
+  await page.touchscreen.tap(zb.x + zb.width / 2, zb.y + zb.height / 2);
+  await page.waitForTimeout(600);
+  await page.locator('#btn-gallery').click();
+  await openPage(page);
+  assert.deepEqual(await viewBoxOf(page), vb0, 'a page always opens unzoomed');
+  assert.equal(await zoom.getAttribute('aria-pressed'), 'false');
+  noErrors(page);
+  await ctx.close();
+});
+
+test('zoom with reduced motion is instant; keyboard can zoom too', async () => {
+  const { ctx, page } = await play({ width: 1024, height: 768, touch: false, reducedMotion: 'reduce' });
+  await openPage(page);
+  const vb0 = await viewBoxOf(page);
+  await page.locator('#btn-zoom').focus();
+  await page.keyboard.press('Enter');
+  const vb1 = await viewBoxOf(page);
+  assert.ok(Math.abs(vb1[2] - vb0[2] / 2) < 0.5, 'instantly zoomed');
+  // mouse drag pans, mouse click colours
+  const box = await page.locator('#page').boundingBox();
+  await page.mouse.move(box.x + 300, box.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 220, { steps: 6 });
+  await page.mouse.up();
+  const vb2 = await viewBoxOf(page);
+  assert.ok(vb2[0] > vb1[0] && vb2[1] > vb1[1], `mouse drag pans ${vb1} -> ${vb2}`);
+  assert.equal(await saved(page, PAGES[0].id), null);
+  noErrors(page);
+  await ctx.close();
+});
+
+test('pages without a Story Time story: no story button, no "watch my story" offer', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  // pretend only the first page has a story
+  await ctx.route('**/story/js/stories.js', (route) => route.fulfill({
+    contentType: 'text/javascript', body: `export const STORIES = [{ id: 'story-x', pageId: ${JSON.stringify(PAGES[0].id)} }];`,
+  }));
+  const page = await ctx.newPage();
+  page._errors = [];
+  page.on('pageerror', (e) => page._errors.push(`pageerror: ${e.message}`));
+  await page.goto(GAME);
+  await page.waitForSelector('#app.is-ready');
+  const other = PAGES[1] || PAGES[0];
+  await openPage(page, PAGES[0].id);
+  assert.ok(await page.locator('#btn-story').isVisible(), 'story button on a page with a story');
+  await page.locator('#btn-gallery').click();
+  if (other !== PAGES[0]) {
+    await openPage(page, other.id);
+    assert.ok(await page.locator('#btn-story').isHidden(), 'no story button without a story');
+    const [a] = await tappableRegions(page, 1);
+    await page.touchscreen.tap(a.x, a.y);
+    await page.locator('#btn-done').click();
+    await page.waitForSelector('#gallery:not([hidden])', { timeout: 5000 });
+    await page.waitForTimeout(900);
+    assert.ok(await page.locator('#btn-story-offer').isHidden(), 'no offer without a story');
+  }
+  noErrors(page);
   await ctx.close();
 });

@@ -23,8 +23,15 @@
       <!-- the special fills (rainbow, glitter, ...) are added here by app.js from js/fills.js -->
       <!-- gallery cards with no progress yet: the sample colouring, fading out across the page -->
       <linearGradient id="cm-fade" x1="0" y1="0" x2="1" y2="1">
-        <stop offset=".3" stop-color="#fff"/>
-        <stop offset=".72" stop-color="#3a3a3a"/>
+        <stop offset="0" stop-color="#a6a6a6"/>
+        <stop offset=".45" stop-color="#4a4a4a"/>
+        <stop offset=".8" stop-color="#1c1c1c"/>
+      </linearGradient>
+      <!-- a soft gloss over the coloured mat around the picture -->
+      <linearGradient id="cm-rim-shine" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".45"/>
+        <stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".06"/>
       </linearGradient>
       <mask id="cm-sample-mask" maskContentUnits="objectBoundingBox">
         <rect width="1" height="1" fill="url(#cm-fade)"/>
@@ -147,6 +154,16 @@
               <circle cx="24" cy="24" r="18" fill="#7ee081" stroke="#2f8f4e" stroke-width="3"/>
               <path d="M15 24.5l6 6 12-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
             </g>
+          </svg>
+        </button>
+        <button type="button" id="btn-zoom" class="tool tool-zoom" aria-label="Zoom in" aria-pressed="false" title="Zoom">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M30 30l11 11" stroke="#6b3a74" stroke-width="7" stroke-linecap="round"/>
+            <path d="M31 31l9 9" stroke="#ffb3d6" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="14" fill="#e8f7ff" stroke="#6b3a74" stroke-width="3.4"/>
+            <path d="M12.5 15a9 9 0 0 1 5-5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M13 20h14" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round"/>
+            <path class="zoom-plus" d="M20 13v14" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round"/>
           </svg>
         </button>
         <button type="button" id="btn-magic" class="tool tool-magic" aria-label="Magic colours" title="Magic!">

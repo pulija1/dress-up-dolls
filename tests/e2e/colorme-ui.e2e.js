@@ -62,13 +62,6 @@ const DEVICE = Object.fromEntries(DEVICES.map((d) => [d.name, d]));
 
 /** Known bugs: `<device>:<check>` or `*:<check>` -> todo text. Filled from the first runs. */
 const KNOWN = {
-  '*:current-colour-near-picture': 'BUG(UX): the only "current colour" cue near the picture is a pale 35% tint of the paper rim; every special fill (rainbow, glitter, stripes, dots, hearts, stars) shows the same pink rim',
-  '*:white-parts-star': 'BUG(UX): "All done!" on a page with white parts (snow, clouds) never gets the gallery star: progress() treats white as uncoloured',
-  '*:double-tap-start-over': 'BUG(UX): a quick double-tap on "Start over" (arm + confirm back to back) wipes the whole picture; the confirm tap is accepted with no minimum delay',
-  '*:badge-room': 'POLISH: the first-row star/brush badge pokes 14px above the card, right into the gallery scroller\'s 14px top fade (mask) and its 8px padding: its top is faded/clipped',
-  '*:ring': 'BUG: the selected crayon\'s ring is clipped by the palette scroller (portrait: lift 8px + scale 1.12 + 5px ring > 16px padding-top) or sits in the faded mask edge (landscape, first swatch)',
-  '*:ripple-flood': 'BUG: the ink ripple is clipped only to the tapped shape, not to what is drawn on top of it: tapping the background (a full 600x600 rect) floods the whole picture, character included, with the new colour for ~0.5 s',
-  '*:done-card-blinks': 'BUG: after "All done!" the finished card bounces, then vanishes (opacity 0) and flies in again: removing .just-done restarts the cardIn animation',
 };
 /** RGB of one CSS pixel of the page (1x1 PNG screenshot, no filter prediction needed for a single pixel). */
 async function pixel(page, x, y) {
@@ -401,7 +394,7 @@ for (const dev of DEVICES) {
 
       await t.test('controls: every button >= 64px, named, on screen, no overlaps, nothing covers the picture', { todo: todo(dev.name, 'colour-controls') }, () => {
         const ids = c0.controls.filter((c) => !c.swatch).map((c) => c.id).sort();
-        assert.deepEqual(ids, ['btn-clear', 'btn-done', 'btn-gallery', 'btn-home', 'btn-magic', 'btn-sound', 'btn-story', 'btn-undo']);
+        assert.deepEqual(ids, ['btn-clear', 'btn-done', 'btn-gallery', 'btn-home', 'btn-magic', 'btn-sound', 'btn-story', 'btn-undo', 'btn-zoom']);
         const sw = c0.controls.filter((c) => c.swatch);
         assert.equal(sw.length, 24, '18 colours + 6 special fills');
         const probs = controlProblems(c0, { pictureRect: c0.paper, clipSwatchesTo: c0.wrap });

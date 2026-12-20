@@ -1,7 +1,7 @@
 // fills.js: the special fills of Color Me, one source of truth. Owner: COLOR-APP.
 // Used by color-me/js/app.js (palette + pages) and by Story Time (renders the child's picture with these fills).
 //
-//   SPECIALS      [{ id, fill: 'url(#cm-…)', label, sparkles: [colours] }] in palette order
+//   SPECIALS      [{ id, tint, fill: 'url(#cm-…)', label, sparkles: [colours] }] (tint: one representative colour) in palette order
 //   SPECIAL_DEFS  an SVG string '<defs>…</defs>' with the gradients and patterns for every id SPECIALS uses
 //                 (cm-rainbow, cm-glitter + cm-glitter-base, cm-stripes, cm-dots, cm-hearts, cm-stars).
 //                 Drop it inside any <svg> that draws filled regions (e.g. before serialising it to an image).
@@ -9,12 +9,12 @@
 // Patterns use patternUnits="userSpaceOnUse" (tile sizes in the page's 600x600 units); the rainbow is per shape.
 
 export const SPECIALS = [
-  { id: 'rainbow', fill: 'url(#cm-rainbow)', label: 'Rainbow', sparkles: ['#ff5f7e', '#ff9838', '#ffd93b', '#6fdc6a', '#3ec3ff', '#7d6bff'] },
-  { id: 'glitter', fill: 'url(#cm-glitter)', label: 'Glitter', sparkles: ['#ffffff', '#ffe36e', '#f3b8ff', '#9fe7ff'] },
-  { id: 'stripes', fill: 'url(#cm-stripes)', label: 'Stripes', sparkles: ['#ff6fae', '#ffd0e6', '#ffffff'] },
-  { id: 'dots', fill: 'url(#cm-dots)', label: 'Polka dots', sparkles: ['#7fdcff', '#ffffff', '#ffe36e', '#ff8fc6'] },
-  { id: 'hearts', fill: 'url(#cm-hearts)', label: 'Hearts', sparkles: ['#ff5fa2', '#c78bff', '#ffe1ef'] },
-  { id: 'stars', fill: 'url(#cm-stars)', label: 'Starry night', sparkles: ['#ffd93b', '#ffe98a', '#8fd3ff', '#ffffff'] },
+  { id: 'rainbow', tint: '#ff8a5c', fill: 'url(#cm-rainbow)', label: 'Rainbow', sparkles: ['#ff5f7e', '#ff9838', '#ffd93b', '#6fdc6a', '#3ec3ff', '#7d6bff'] },
+  { id: 'glitter', tint: '#d99cff', fill: 'url(#cm-glitter)', label: 'Glitter', sparkles: ['#ffffff', '#ffe36e', '#f3b8ff', '#9fe7ff'] },
+  { id: 'stripes', tint: '#ff6fae', fill: 'url(#cm-stripes)', label: 'Stripes', sparkles: ['#ff6fae', '#ffd0e6', '#ffffff'] },
+  { id: 'dots', tint: '#5ccfff', fill: 'url(#cm-dots)', label: 'Polka dots', sparkles: ['#7fdcff', '#ffffff', '#ffe36e', '#ff8fc6'] },
+  { id: 'hearts', tint: '#ff5fa2', fill: 'url(#cm-hearts)', label: 'Hearts', sparkles: ['#ff5fa2', '#c78bff', '#ffe1ef'] },
+  { id: 'stars', tint: '#4a3f9e', fill: 'url(#cm-stars)', label: 'Starry night', sparkles: ['#ffd93b', '#ffe98a', '#8fd3ff', '#ffffff'] },
 ];
 
 export const SPECIAL_FILLS = new Set(SPECIALS.map((s) => s.fill));

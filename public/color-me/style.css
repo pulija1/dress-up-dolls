@@ -8,8 +8,8 @@
   --line: #3b2a4a;
   --pad: clamp(10px, 2vmin, 22px);
   --gap: clamp(8px, 1.6vmin, 16px);
-  --btn: clamp(64px, 8.4vmin, 84px);
-  --swatch: clamp(64px, 8.8vmin, 82px);
+  --btn: clamp(64px, 8.4vmin, 120px);
+  --swatch: clamp(64px, 8.8vmin, 116px);
   --radius: clamp(22px, 3vmin, 34px);
   --font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Quicksand", "Comic Neue", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bounce: cubic-bezier(.34, 1.56, .64, 1);
@@ -172,6 +172,11 @@ svg { -webkit-touch-callout: none; }
 .tool-magic      { --t: #ffe0f4; --t-deep: #f0a6d6; }
 .tool-done       { --t: #ffe68a; --t-deep: #f2b83a; }
 .tool-story      { --t: #ddd4ff; --t-deep: #a18fe8; }
+.tool-zoom       { --t: #cdeeff; --t-deep: #7fc4ea; }
+.tool-zoom[aria-pressed="true"] { --t: #ffd2e6; --t-deep: #f39cc4; }
+.tool-zoom[aria-pressed="true"] .zoom-plus { display: none; }   /* magnifier with − when zoomed in */
+.paper.is-zoomed .page-svg { cursor: grab; }
+.paper.is-panning .page-svg { cursor: grabbing; }
 .tool-story svg  { width: 70%; height: 70%; }
 
 .tool-undo.is-empty { opacity: .55; }
@@ -260,7 +265,7 @@ svg { -webkit-touch-callout: none; }
   touch-action: pan-y;
   scrollbar-width: none;
   margin: 0 calc(var(--pad) * -1);
-  padding: 8px var(--pad) calc(var(--pad) + 14px);
+  padding: 26px var(--pad) calc(var(--pad) + 14px);  /* room for the first row's badges above the fade */
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
 }
@@ -268,7 +273,9 @@ svg { -webkit-touch-callout: none; }
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 19vmin + 64px, 250px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 19vmin + 64px, 340px), 1fr));
+  max-width: 2000px;
+  margin-inline: auto;
   gap: clamp(14px, 2.4vmin, 28px);
 }
 
@@ -330,7 +337,8 @@ svg { -webkit-touch-callout: none; }
   0%, 100% { transform: rotate(-8deg) scale(1); }
   50% { transform: rotate(10deg) scale(1.08); }
 }
-.page-card.just-done { animation: justDone 1.2s var(--bounce); z-index: 2; }
+.gallery-grid.is-settled .page-card { animation: none; }   /* entrance plays once, never on re-show */
+.gallery-grid .page-card.just-done { animation: justDone 1.2s var(--bounce); z-index: 2; }
 @keyframes justDone {
   0% { transform: scale(.7) rotate(-6deg); }
   40% { transform: scale(1.12) rotate(3deg); }
@@ -351,8 +359,9 @@ svg { -webkit-touch-callout: none; }
 .colour {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, calc(100vw - 2 * var(--pad) + 24px)) auto auto;
   grid-template-areas: "nav" "board" "act" "pal";
+  align-content: space-evenly;   /* tall phones: no big empty band above/below the picture */
   gap: var(--gap);
   --sel: #ff5fa2;
 }
@@ -374,7 +383,7 @@ body.is-celebrating .colour { pointer-events: none; }
 }
 .paper {
   --ar: 1;
-  --frame: clamp(8px, 1.4vmin, 14px);
+  --frame: clamp(10px, 1.9vmin, 22px);
   position: relative;
   width: calc(min(100cqw, 100cqh * var(--ar)) - 24px);
   aspect-ratio: var(--ar);
@@ -388,7 +397,20 @@ body.is-celebrating .colour { pointer-events: none; }
   transition: box-shadow .35s ease;
   touch-action: none;
 }
+.rim {                     /* the mat around the drawing = the crayon in your hand */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rim-fill { transition: fill .25s ease; }
+.rim-shine { fill: url(#cm-rim-shine); }
 .page-svg {
+  position: relative;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px rgba(59, 42, 74, .16);
   display: block;
   width: 100%;
   height: 100%;
@@ -400,8 +422,8 @@ body.is-celebrating .colour { pointer-events: none; }
   user-select: none;
 }
 .page-svg .regions [data-region] {
-  transform-box: fill-box;
-  transform-origin: center;
+  /* no transform-origin/transform-box here: shapes drawn with a rotate(...) transform attribute
+     would be rotated about the wrong point and jump away from their outlines */
   transition: fill .12s linear;
 }
 
@@ -415,7 +437,7 @@ body.is-celebrating .colour { pointer-events: none; }
   touch-action: pan-x;
   scrollbar-width: none;
   margin: 0 calc(var(--pad) * -1);
-  padding: 16px var(--pad) 6px;
+  padding: 24px var(--pad) 8px;   /* lift 8px + scale 1.12 + 5px ring fit inside */
   scroll-padding-inline: calc(var(--pad) + 16px);  /* a crayon scrolled to the edge keeps its whole ring */
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
@@ -467,7 +489,7 @@ body.is-celebrating .colour { pointer-events: none; }
   box-shadow: 0 0 0 3px var(--ink), 0 10px 18px rgba(107, 58, 116, .28);
   opacity: 0;
   scale: .8;
-  transition: opacity .18s ease, scale .25s var(--bounce);
+  transition: scale .25s var(--bounce);   /* the ring appears at once; only its size eases */
   pointer-events: none;
 }
 .swatch:hover { transform: translateY(-3px); }
@@ -493,7 +515,8 @@ body.is-celebrating .colour { pointer-events: none; }
     overflow-y: auto;
     touch-action: pan-y;
     margin: calc(var(--pad) * -1) 0;
-    padding: calc(var(--pad) + 10px) 14px calc(var(--pad) + 12px);
+    padding: calc(var(--pad) + 20px) 16px calc(var(--pad) + 16px);
+    scroll-padding-block: calc(var(--pad) + 20px) calc(var(--pad) + 16px);
     align-self: stretch;
     display: grid;          /* the palette centres itself with auto margins: never pushed above scrollTop 0 */
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--pad), #000 calc(100% - var(--pad)), transparent 100%);
@@ -507,6 +530,7 @@ body.is-celebrating .colour { pointer-events: none; }
     padding: 0;
     margin-block: auto;
   }
+  .colour { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
   .palette-sep { grid-column: 1 / -1; width: auto; height: 4px; margin: 4px 10px; background: linear-gradient(90deg, #ffb3d6, #c9a7ff, #a6e6ff); }
   .swatch[aria-pressed="true"] { transform: translateY(-5px) scale(1.12); }
 }
@@ -515,16 +539,23 @@ body.is-celebrating .colour { pointer-events: none; }
   :root { --btn: 64px; --swatch: 64px; --pad: 8px; --gap: 6px; }
   /* 7 buttons don't fit one column: two columns (go | tools), and a 2-wide palette */
   .colour {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, calc(100dvh - 2 * var(--pad))) auto;
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "nav act board pal";
+    justify-content: space-evenly;
     column-gap: 10px;
   }
   .bar-nav, .bar-act { align-self: center; padding: 4px 0 8px; gap: 8px; }
   .bar-nav { gap: 4px; }   /* 5 buttons in 375px */
   .bar-nav .bar-gap { display: none; }
   .palette { grid-template-columns: repeat(2, var(--swatch)); }
-  .paper { width: calc(min(100cqw, 100cqh * var(--ar)) - 16px); }
+  .paper {
+    width: calc(min(100cqw, 100cqh * var(--ar)) - 30px);
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--sel) 35%, #fff),
+      0 6px 0 4px color-mix(in srgb, var(--sel) 55%, #fff),
+      0 12px 20px rgba(120, 60, 130, .2);
+  }
 }
 
 /* ---------- motion ---------- */
@@ -605,3 +636,16 @@ body.is-celebrating .colour { pointer-events: none; }
   50% { box-shadow: 0 0 0 5px #fff, 0 9px 0 5px #b9a4f2, 0 0 46px 14px rgba(180, 150, 255, .75); }
 }
 .gallery.has-offer .gallery-scroll { padding-bottom: calc(var(--pad) + 140px); }
+
+/* phones held upright: the picture takes the full width (small parts are big enough for a finger) */
+@media (orientation: portrait) and (max-width: 600px) {
+  :root { --pad: 6px; }
+  .colour { grid-template-rows: auto minmax(0, calc(100vw - 2 * var(--pad) + 4px)) auto auto; }
+  .paper {
+    --frame: 6px;
+    width: calc(min(100cqw, 100cqh * var(--ar)) - 4px);
+    border-radius: calc(var(--radius) + 2px);
+  }
+  .page-svg { border-radius: calc(var(--radius) - 4px); }
+  .bar-act { gap: calc(var(--gap) * 1.6); }
+}

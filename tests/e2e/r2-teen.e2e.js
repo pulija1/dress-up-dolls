@@ -754,7 +754,7 @@ describe("color me", () => {
     try {
       await gotoColor(page);
       const ids = await page.evaluate(() => [...document.querySelectorAll(".page-card")].map((c) => c.dataset.page));
-      assert.equal(ids.length, 15);
+      assert.ok(ids.length >= 15, `${ids.length} pages`);
       const expected = {};
       for (const [i, id] of ids.entries()) {
         await page.click(`.page-card[data-page="${id}"]`);
@@ -781,7 +781,7 @@ describe("color me", () => {
       }
       await page.reload();
       await page.waitForSelector("#app.is-ready");
-      assert.equal(await page.locator(".page-card.has-progress").count(), 15);
+      assert.equal(await page.locator(".page-card.has-progress").count(), ids.length);
       for (const id of ids) {
         await page.click(`.page-card[data-page="${id}"]`);
         assert.deepEqual(await cmFills(page), expected[id], `${id} restored`);
