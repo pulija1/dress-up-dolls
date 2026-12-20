@@ -332,7 +332,7 @@ function dollHides(bb) {
   return out;
 }
 
-test('framing: the doll never stands in front of a main character of the picture', { todo: 'BUG: in story-best-friends beat 5 (and 6) Maya stands right in front of the blonde best friend (her arm, pigtail and leg are hidden); the camera x/zoom pushes the picture under the doll at "left". Fix in stories.js (camera) or player.js drawDoll (keep the doll clear of the picture, e.g. shift the camera away from the doll side when zoom > 1.3)' }, async () => {
+test('framing: the doll never stands in front of a main character of the picture', async () => {
   const bb = await getBoxes();
   const bad = dollHides(bb).filter((h) => h.story === 'story-best-friends' && h.hidden.some((r) => /^a-(arm|leg|tail|sleeve)/.test(r)));
   assert.deepEqual(bad, []);
@@ -477,7 +477,7 @@ test('calm: music, page chimes and tap twinkles stay quiet (peak level measured 
   await ctx.close();
 });
 
-test('sleeping: her outfit is still visible when she falls asleep', { todo: 'BUG: in the goodnight beat the friend sleeps standing upright and sinks into a big cloud cushion drawn ON TOP of her (player.js drawDoll -> drawCushion after the doll), so the gown and shoes the child chose disappear; she looks like she is standing inside a cloud. Draw the cushion behind her and lie/lean her on it, or keep it small' }, async () => {
+test('sleeping: her outfit is still visible when she falls asleep', async () => {
   const { ctx, page } = await openStoryPage('ipadLandscape', { hash: '#play=story-ice-castle' });
   await waitStory(page, 'story-ice-castle');
   await seekBeat(page, 4, 0.6);
@@ -531,7 +531,7 @@ test('buttons are >= 64px and never overlap; captions are big and do not cover t
   }
 });
 
-test('phone landscape: the floating play/pause button does not sit on the picture', { todo: 'BUG: at 844x390 (and any >= 3:2 screen) the play/pause button floats top-centre ON the film (style.css @media (min-aspect-ratio: 3/2) .playbar), right over the castle towers/flags, the cake candles, the princess crown, which several beats zoom in on. Move it to a corner/side or the empty letterbox' }, async () => {
+test('phone landscape: the floating play/pause button does not sit on the picture', async () => {
   const { ctx, page } = await openStoryPage('phoneLandscape', { hash: '#play=story-ice-castle' });
   await waitStory(page, 'story-ice-castle');
   await tapEl(page, page.locator('#big-play'));

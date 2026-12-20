@@ -27,12 +27,12 @@ export function placeholderStory(page, regionIds = []) {
     music: 'music-box',
     placeholder: true,
     beats: [
-      { text: `The sun has gone down, and {friend} comes to see the ${name}.`, secs: 8, camera: { x: 300, y: 300, zoom: 1 }, picture: 'breathe', doll: { at: 'left', move: 'walk-in' }, effects: ['stars'] },
-      { text: '{friend} waves hello. Everything is soft and quiet.', secs: 7, camera: { x: 300, y: 260, zoom: 1.4 }, picture: 'sway', actors, doll: { at: 'left', move: 'wave' }, effects: ['stars', 'fireflies'] },
-      { text: 'The little stars come out, one, two, three.', secs: 7, camera: { x: 260, y: 220, zoom: 1.7 }, picture: 'breathe', doll: { at: 'left', move: 'idle' }, effects: ['stars', 'twinkle'] },
-      { text: '{friend} does a slow, happy twirl.', secs: 7, camera: { x: 340, y: 320, zoom: 1.3 }, picture: 'bob', doll: { at: 'center', move: 'twirl' }, effects: ['stars', 'sparkles'] },
-      { text: 'Then she sits down on a fluffy cloud, and gives a big yawn.', secs: 8, camera: { x: 300, y: 330, zoom: 1.15 }, picture: 'breathe', doll: { at: 'right', move: 'yawn' }, effects: ['stars', 'moon'] },
-      { text: 'Goodnight, little picture. Goodnight, {friend}. Sweet dreams.', secs: 10, camera: { x: 300, y: 300, zoom: 1 }, picture: 'breathe', doll: { at: 'right', move: 'sleep' }, effects: ['stars', 'zzz', 'dim'] },
+      { text: `The sun has gone down, and {friend} comes to see the ${name}.`, secs: 11, camera: { x: 300, y: 300, zoom: 1 }, picture: 'breathe', doll: { at: 'left', move: 'walk-in' }, effects: ['stars'] },
+      { text: '{friend} waves hello. Everything is soft and quiet.', secs: 10, camera: { x: 300, y: 260, zoom: 1.4 }, picture: 'sway', actors, doll: { at: 'left', move: 'wave' }, effects: ['stars', 'fireflies'] },
+      { text: 'The little stars come out, one, two, three.', secs: 10, camera: { x: 260, y: 220, zoom: 1.7 }, picture: 'breathe', doll: { at: 'left', move: 'idle' }, effects: ['stars', 'twinkle'] },
+      { text: '{friend} does a slow, happy twirl.', secs: 10, camera: { x: 340, y: 320, zoom: 1.3 }, picture: 'bob', doll: { at: 'center', move: 'twirl' }, effects: ['stars', 'sparkles'] },
+      { text: 'Then she sits down on a fluffy cloud, and gives a big yawn.', secs: 10, camera: { x: 300, y: 330, zoom: 1.15 }, picture: 'breathe', doll: { at: 'right', move: 'yawn' }, effects: ['stars', 'moon'] },
+      { text: 'Goodnight, little picture. Goodnight, {friend}. Sweet dreams.', secs: 12, camera: { x: 300, y: 300, zoom: 1 }, picture: 'breathe', doll: { at: 'right', move: 'sleep' }, effects: ['stars', 'zzz', 'dim'] },
     ],
   };
 }

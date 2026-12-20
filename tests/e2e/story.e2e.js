@@ -113,7 +113,9 @@ test('the shelf lists 15 stories, one per Color Me page, with thumbnails and a m
   assert.equal(ids.length, 15);
   assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.story)), ids);
   const pageIds = await page.evaluate(() => window.__story.stories().map((s) => s.pageId));
-  assert.deepEqual(pageIds, PAGES.map((p) => p.id), 'same order as Color Me');
+  const order = PAGES.map((p) => p.id).filter((id) => pageIds.includes(id));
+  assert.deepEqual(pageIds, order, 'same order as Color Me');
+  assert.equal(new Set(pageIds).size, 15, 'one story per page');
   assert.equal(await page.locator('.story-card .card-pic svg [data-region]').count() > 15 * 5, true, 'thumbnails drawn from the pages');
   assert.equal(await page.locator('.story-card .badge').count(), 15);
   assert.equal(await page.locator('#btn-movies').isVisible(), true, 'My Movies button');
@@ -126,7 +128,7 @@ test('the shelf lists 15 stories, one per Color Me page, with thumbnails and a m
 });
 
 test('the shelf thumbnail and the film use the child\'s own colours', async () => {
-  const page0 = PAGES[1]; // the ice castle story
+  const page0 = PAGES.find((p) => p.id === 'page-ice-castle'); // the ice castle story
   const green = Object.fromEntries((page0.regions.match(/data-region="([^"]+)"/g) || [])
     .map((m) => m.slice(13, -1)).filter((id) => id !== 'bg').map((id) => [id, '#00ff00']));
   const { ctx, page } = await open({ storage: { [`colorme.v1.${page0.id}`]: JSON.stringify(green) } });
@@ -139,7 +141,7 @@ test('the shelf thumbnail and the film use the child\'s own colours', async () =
   assert.ok(s.green > 200, `green pixels of the child's colouring in the film (got ${s.green})`);
   await page.screenshot({ path: `${SHOTS}/green.png` });
   // control: without the child's colours there is no pure green
-  const other = (await page.evaluate(() => window.__story.stories())).find((x) => x.pageId === PAGES[0].id);
+  const other = (await page.evaluate(() => window.__story.stories())).find((x) => x.pageId === 'page-ball-gown');
   await page.locator('#btn-back').click();
   await playStory(page, other.id);
   await page.evaluate(() => window.__story.seek(2));

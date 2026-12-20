@@ -184,7 +184,7 @@ test('hash routing: 40 rapid hash changes end on the last story, loaded once, no
   await ctx.close();
 });
 
-test('hash routing: an unknown id typed while a story is open goes back to the shelf', { todo: 'BUG: fromHash() keeps the player open (and the bad hash) when the new hash does not name a story' }, async () => {
+test('hash routing: an unknown id typed while a story is open goes back to the shelf', async () => {
   const { ctx, page } = await open({ hash: '#play=story-unicorn' });
   await page.waitForFunction(() => window.__story.state().loaded);
   await page.evaluate(() => { location.hash = '#play=not-a-story'; });
@@ -193,7 +193,7 @@ test('hash routing: an unknown id typed while a story is open goes back to the s
   await ctx.close();
 });
 
-test('back/forward: browser Back from a story returns to the shelf (not out of Story Time)', { todo: 'BUG: setHash() uses history.replaceState, so opening a story adds no history entry; the system/browser Back button leaves Story Time instead of returning to the shelf' }, async () => {
+test('back/forward: browser Back from a story returns to the shelf (not out of Story Time)', async () => {
   const { ctx, page } = await open({ hash: '' });
   await page.goto(server.url + '?from=hub');               // a page before Story Time in history
   await page.goto(GAME);
@@ -316,7 +316,7 @@ test('IndexedDB that throws on open: recording does not crash and My Movies show
   await ctx.close();
 });
 
-test('IndexedDB fails to save: the child is not silently told nothing (record button hides or movie kept)', { todo: 'BUG (minor): canRecord only checks that indexedDB exists; when open()/put() fails the finished movie is thrown away with no sign, and the record button stays' }, async () => {
+test('IndexedDB fails to save: the child is not silently told nothing (record button hides or movie kept)', async () => {
   const init = () => { IDBFactory.prototype.open = function () { throw new DOMException('nope', 'InvalidStateError'); }; };
   const { ctx, page } = await open({ init });
   await playStory(page, 'story-unicorn');
@@ -408,7 +408,7 @@ test('My Movies: 11 recordings keep the newest 10, oldest dropped; play back; sa
   await ctx.close();
 });
 
-test('My Movies: a grown-up can delete a movie', { todo: 'MISSING: engine-store has deleteMovie() but the UI never offers it; a parent cannot remove a bad recording' }, async () => {
+test('My Movies: a grown-up can delete a movie', async () => {
   const { ctx, page } = await open();
   await playStory(page, 'story-ice-castle');
   await recordShort(page, 700);
@@ -444,7 +444,7 @@ test('recording then leaving the story mid-movie saves it, hides the red dot and
   await ctx.close();
 });
 
-test('recording leaks no live capture tracks after it stops', { todo: 'BUG: stopRecording() never stops the canvas.captureStream() video track (nor the MediaStreamDestination track); every movie leaves a live track capturing the canvas' }, async () => {
+test('recording leaks no live capture tracks after it stops', async () => {
   const { ctx, page } = await open();
   await playStory(page, 'story-carriage');
   await recordShort(page, 800);
@@ -472,7 +472,7 @@ test('recording while muted still records a movie, and music still plays into it
   await ctx.close();
 });
 
-test('the tab going hidden while recording: the movie does not keep recording stalled frames', { todo: 'BUG (minor): visibilitychange skips pause() while recording; rAF stops in a hidden tab so the movie records a still frame (with music) until the child comes back' }, async () => {
+test('the tab going hidden while recording: the movie does not keep recording stalled frames', async () => {
   const { ctx, page } = await open();
   await playStory(page, 'story-ice-castle');
   await page.locator('#btn-record').click();
@@ -537,7 +537,7 @@ test('pause / resume from the button and the big play button', async () => {
   await ctx.close();
 });
 
-test('keyboard: Space toggles play/pause in the player', { todo: 'BUG: no keydown handling at all; Space does nothing unless a button happens to be focused' }, async () => {
+test('keyboard: Space toggles play/pause in the player', async () => {
   const { ctx, page } = await open();
   await playStory(page, 'story-fairy');
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -548,7 +548,7 @@ test('keyboard: Space toggles play/pause in the player', { todo: 'BUG: no keydow
   await ctx.close();
 });
 
-test('keyboard: Escape leaves the player (and the movie view)', { todo: 'BUG: no Escape handler; keyboard users must Tab to the back button' }, async () => {
+test('keyboard: Escape leaves the player (and the movie view)', async () => {
   const { ctx, page } = await open();
   await playStory(page, 'story-fairy');
   await page.keyboard.press('Escape');
@@ -806,7 +806,7 @@ test('actor overlays never paint over the parts of the picture that sit in front
   await ctx.close();
 });
 
-test('moving parts leave no "ghost" of themselves underneath (outline doubled when an actor moves)', { todo: 'BUG: the base picture still contains the actor regions, so when an actor rotates/scales its old outline and fill stay visible underneath (fairy wings, puppy and kitten ears, waving arms)' }, async () => {
+test('moving parts leave no "ghost" of themselves underneath (outline doubled when an actor moves)', async () => {
   // Measure: with the actor at rest vs. at its largest motion, the base picture under the actor must not show
   // its original outline. We check the fairy's flapping wings: pixels of the original wing outline stay dark.
   const { ctx, page } = await open({ width: 1280, height: 720 });
@@ -1053,7 +1053,7 @@ test('letterboxing at odd sizes: 16:9 film inside the screen, no page scroll, no
   }
 });
 
-test('360x640 (small Android portrait): the five top buttons fit and the film stays on screen', { todo: 'BUG: .controls needs 5 x 64px buttons + home-space + gaps (> 360px): the grid column grows to ~380px, the film is 380px wide (20px cut off) and the record button is clipped off the right edge (style.css .controls / .home-space)' }, async () => {
+test('360x640 (small Android portrait): the five top buttons fit and the film stays on screen', async () => {
   const { ctx, page } = await open({ width: 360, height: 640 });
   await playStory(page, 'story-skating');
   const m = await page.evaluate(() => {
@@ -1118,7 +1118,7 @@ test('screen-reader basics: canvas labelled, caption live region, toggles expose
   await ctx.close();
 });
 
-test('the sleepy moon at the end is a crescent (no stray ring) and does not sit under the end buttons', { todo: 'BUG (polish): drawEnding() fills two arcs with evenodd, so the part of the "bite" circle outside the moon is painted too: it reads as two overlapping circles/a ring; and the replay / more-stories buttons sit right on top of it' }, async () => {
+test('the sleepy moon at the end is a crescent (no stray ring) and does not sit under the end buttons', async () => {
   const { ctx, page } = await open({ width: 1280, height: 720 });
   await playStory(page, 'story-rainbow');
   await page.evaluate(() => window.__story.seek(window.__story.state().duration + 3.6));

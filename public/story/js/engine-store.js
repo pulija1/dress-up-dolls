@@ -11,14 +11,26 @@ export const DB_NAME = 'pulijala-story';
 export const STORE = 'movies';
 export const MAX_MOVIES = 10;
 
+// The real localStorage always wins (another tab may have changed it); this map only remembers values whose
+// write failed (storage full or blocked), so this tab still sees its own choice.
 const mem = new Map();
 export function readString(key) {
-  if (mem.has(key)) return mem.get(key);
-  try { return globalThis.localStorage ? globalThis.localStorage.getItem(key) : null; } catch { return null; }
+  try {
+    const ls = globalThis.localStorage;
+    if (ls) {
+      const v = ls.getItem(key);
+      if (v !== null || !mem.has(key)) return v;
+    }
+  } catch { /* blocked: fall back to memory */ }
+  return mem.has(key) ? mem.get(key) : null;
 }
 export function writeString(key, value) {
-  mem.set(key, value);
-  try { globalThis.localStorage && globalThis.localStorage.setItem(key, value); } catch { /* blocked */ }
+  try {
+    const ls = globalThis.localStorage;
+    if (!ls) throw new Error('no storage');
+    ls.setItem(key, value);
+    mem.delete(key);
+  } catch { mem.set(key, value); }
 }
 export function readJSON(key) {
   try { return JSON.parse(readString(key) || 'null'); } catch { return null; }
@@ -51,6 +63,13 @@ export function hasIDB() {
 }
 
 let dbPromise = null;
+
+/** Resolves true when the movies database really opens (false: private mode, blocked, broken). Never throws. */
+export async function probe(timeoutMs = 2500) {
+  if (!hasIDB()) return false;
+  const db = await Promise.race([openDB(), new Promise((r) => setTimeout(() => r(null), timeoutMs))]);
+  return !!db;
+}
 function openDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {

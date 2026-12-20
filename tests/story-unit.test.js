@@ -79,7 +79,7 @@ test('numbers survive the engine\'s clamps unchanged (secs 3..20, zoom 0.8..2.6,
   });
 });
 
-test('engine caps effects at 4 like the contract says', { todo: 'BUG (minor): normStory() keeps .slice(0, 5) effects; the contract and the writers use 0-4' }, () => {
+test('engine caps effects at 4 like the contract says', () => {
   assert.ok(/\.filter\(\(e\) => EFFECTS\.includes\(e\)\)\.slice\(0, 4\)/.test(PLAYER), 'normStory keeps at most 4 effects');
 });
 
@@ -234,7 +234,7 @@ test('storage that throws: readers return empty, writes are kept in memory for t
   try { assert.equal(m2.readString('x'), null); assert.doesNotThrow(() => m2.writeString('x', '1')); } finally { r2(); }
 });
 
-test('a value written in this tab still follows later changes from another tab', { todo: 'BUG (latent, minor): engine-store readString() answers from its in-memory map first, so once this tab wrote a key it never sees another tab\'s newer value (e.g. the storage-event mute sync would break if fx.js were missing)' }, async () => {
+test('a value written in this tab still follows later changes from another tab', async () => {
   const data = {};
   const { mod, restore } = await freshStore(memStorage(data));
   try {
@@ -279,7 +279,7 @@ test('placeholderStory() uses only engine vocabulary, regions it was given, and 
   assert.ok(empty.beats.every((b) => !(b.actors || []).length));
 });
 
-test('placeholder story is as long as a real one (60-90 s)', { todo: 'POLISH: placeholderStory() lasts 47 s, below the contract\'s 60-90 s (only seen when stories.js fails to load)' }, () => {
+test('placeholder story is as long as a real one (60-90 s)', () => {
   const s = placeholderStory(PAGES[0], []);
   const total = s.beats.reduce((t, b) => t + b.secs, 0);
   assert.ok(total >= 60 && total <= 90, `${total}s`);

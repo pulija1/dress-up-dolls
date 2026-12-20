@@ -85,7 +85,7 @@ function normStory(s, page) {
         return { regions, move: ACTOR_MOVES.includes(a.move) ? a.move : 'bob', pivot: [num(pv[0], 300), num(pv[1], 300)], amount: clamp(num(a.amount, 1), 0, 3) };
       }).filter(Boolean),
       doll,
-      effects: (Array.isArray(b.effects) ? b.effects : []).filter((e) => EFFECTS.includes(e)).slice(0, 5),
+      effects: (Array.isArray(b.effects) ? b.effects : []).filter((e) => EFFECTS.includes(e)).slice(0, 4),
     };
   });
   if (!beats.length) return null;
@@ -99,9 +99,12 @@ function normStory(s, page) {
 }
 
 const RAW_STORIES = Array.isArray(storiesMod.STORIES) ? storiesMod.STORIES : [];
+// One card per Color Me page that has a story (in the pages' order). New pages without a story yet are simply not
+// shown; only when stories.js is missing altogether does every page get a gentle placeholder story.
 const STORIES = PAGES.map((page) => {
   const real = RAW_STORIES.find((s) => s && s.pageId === page.id);
-  return (real && safe(normStory, real, page)) || normStory(placeholderStory(page, art.regionIds(page)), page);
+  if (real) return safe(normStory, real, page) || null;
+  return RAW_STORIES.length ? null : normStory(placeholderStory(page, art.regionIds(page)), page);
 }).filter(Boolean);
 const STORY_BY_ID = new Map(STORIES.map((s) => [s.id, s]));
 
@@ -134,18 +137,31 @@ const btn = {
   home: $('#btn-home'), back: $('#btn-back'), play: $('#btn-play'), read: $('#btn-read'), sound: $('#btn-sound'),
   record: $('#btn-record'), movies: $('#btn-movies'), moviesBack: $('#btn-movies-back'), replay: $('#btn-replay'),
   endShelf: $('#btn-end-shelf'), movieClose: $('#btn-movie-close'), moviePlay: $('#btn-movie-play'), movieSave: $('#btn-movie-save'),
+  movieDelete: $('#btn-movie-delete'),
 };
 const video = $('#movie-video');
 $('#fill-defs').innerHTML = DEFS;
 btn.home.innerHTML = typeof brandMod.HOME_ICON_SVG === 'string' ? brandMod.HOME_ICON_SVG : '';
 
-const canRecord = (() => {
+// IndexedDB must really open (private modes can expose it and then refuse): probe once before offering movies.
+const idbOK = store.hasIDB() ? await store.probe() : false;
+let canRecord = (() => {
   try {
-    return typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function' && store.hasIDB();
+    return typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function' && idbOK;
   } catch { return false; }
 })();
 btn.record.hidden = !canRecord;
-btn.movies.hidden = !store.hasIDB();
+btn.movies.hidden = !store.hasIDB();   // a broken database still shows My Movies (empty, or this visit's movies)
+
+const toastEl = $('#toast');
+let toastTimer = 0;
+function toast(kind) {
+  if (!toastEl) return;
+  toastEl.dataset.kind = kind;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3500);
+}
 
 function click() { if (!S.muted) safe(fxMod.playSound, 'click'); }
 
@@ -169,6 +185,7 @@ const S = {
   words: [], wordIdx: -1,
   speech: { on: false, started: false, boundary: false, idx: -1, beat: -1 },
   lastInput: performance.now(),
+  memMovies: [],               // movies the device refused to keep (shown for this visit only)
 };
 
 /* ------------------------------------------------------------------ */
@@ -185,7 +202,7 @@ function renderShelf() {
     const page = PAGE_BY_ID.get(s.pageId);
     const inner = page ? art.pictureInner(page, store.loadFills(page.id)) : '';
     return `<button type="button" class="card story-card" role="listitem" data-story="${esc(s.id)}" aria-label="${esc(s.title)}" title="${esc(s.title)}">
-      <span class="card-pic"><svg viewBox="${esc(page ? page.viewBox || '0 0 600 600' : '0 0 600 600')}" aria-hidden="true" focusable="false">${inner}</svg>${MOON_BADGE}</span>
+      <span class="card-pic"><svg viewBox="${esc(page ? page.viewBox || '0 0 600 600' : '0 0 600 600')}" aria-hidden="true" focusable="false">${inner}</svg></span>${MOON_BADGE}
       <span class="card-name">${esc(s.title)}</span></button>`;
   }).join('');
 }
@@ -193,7 +210,11 @@ shelfGrid.addEventListener('click', (e) => {
   const card = e.target.closest('.story-card');
   if (!card) return;
   click();
-  openStory(card.dataset.story, { autoplay: true });
+  const id = card.dataset.story;
+  // a history entry, so the phone's / browser's Back returns to the shelf
+  try { history.pushState({ story: id }, '', '#play=' + id); } catch { /* ignore */ }
+  openStory(id, { autoplay: true });
+  if (S.armRecord) { S.armRecord = false; S.recordWhenLoaded = true; }
 });
 
 function show(screen) {
@@ -212,11 +233,17 @@ function goShelf() {
   S.friend = friend();
   renderShelf();
   show('shelf');
-  setHash('');
+  if (location.hash) {
+    // undo our own history entry (Back then lands on the shelf, not on the story again)
+    let ours = false;
+    try { ours = !!(history.state && history.state.story); } catch { /* ignore */ }
+    if (ours) { try { history.back(); } catch { setHash(''); } } else setHash('');
+  }
 }
 
 function setHash(h) {
-  try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* file:// etc */ }
+  if ((location.hash || '') === (h ? '#' + h : '')) return;
+  try { history.replaceState(history.state, '', h ? '#' + h : location.pathname + location.search); } catch { /* file:// etc */ }
 }
 
 /* ------------------------------------------------------------------ */
@@ -258,7 +285,23 @@ async function buildAssets(story, page) {
   ]);
   const actors = new Map();
   [...actorKeys.keys()].forEach((k, i) => { if (actorList[i]) actors.set(k, actorList[i]); });
-  return { picture, doll, actors, fills, friend: fr, outfit };
+  return { picture, doll, actors, fills, friend: fr, outfit, layers: new Map() };
+}
+
+/* Each beat with moving parts gets its picture split in depth (back / moving parts / what sits in front).
+   Built lazily for the current and the next beat; others are dropped to keep memory small. */
+function ensureLayers(i) {
+  const story = S.story, A = S.assets;
+  if (!story || !A || !A.picture || i < 0 || i >= story.beats.length) return;
+  const beat = story.beats[i];
+  if (!beat.actors.length || A.layers.has(i)) return;
+  const entry = { data: null };
+  A.layers.set(i, entry);
+  const seq = S.loadSeq;
+  art.buildBeatLayers(S.page, A.fills, DEFS, beat.actors.map((a) => a.regions), A.picture)
+    .then((d) => { if (seq === S.loadSeq) { entry.data = d; if (!S.playing) draw(); } })
+    .catch((err) => console.warn('[story] layers', err));
+  for (const k of [...A.layers.keys()]) if (k !== i && k !== i + 1 && k !== S.beat && k !== S.beat + 1) A.layers.delete(k);
 }
 
 async function openStory(id, { autoplay = false } = {}) {
@@ -266,6 +309,7 @@ async function openStory(id, { autoplay = false } = {}) {
   const page = story && PAGE_BY_ID.get(story.pageId);
   if (!story || !page) { goShelf(); return; }
   leavePlayer(false);
+  body.classList.remove('arm-record');
   S.story = story; S.page = page; S.friend = friend();
   S.loaded = false; S.assets = null; S.ended = false; S.started = false;
   S.T = 0; S.A = 0; S.beat = -1; S.fx.clear(); S.taps = [];
@@ -284,6 +328,7 @@ async function openStory(id, { autoplay = false } = {}) {
   S.loaded = true;
   enterBeat(0, { silent: true });
   draw();
+  if (S.recordWhenLoaded) { S.recordWhenLoaded = false; if (canRecord) { startRecording(); return; } }
   if (autoplay) start(); else { setPlaying(false); bigPlay.hidden = false; }
 }
 
@@ -377,6 +422,8 @@ function enterBeat(i, { silent = false } = {}) {
   S.beat = i;
   S.hold = 0;
   setEffects(b.effects, i === 0 || silent);
+  ensureLayers(i);
+  ensureLayers(i + 1);
   setCaption(sayFriend(b.text, S.friend.name));
   if (reducedMotion() && prev >= 0 && prev !== i && canvas.width > 1) snapshotForFade();
   if (!silent) {
@@ -417,9 +464,13 @@ function makeEffect(name, seed, place) {
 function placeFor(i) {
   const p = S.dollPlan[i];
   if (!p || p.kind === 'hide' || p.at === 'hidden') return {};
-  const x = p.out ? p.toX : p.toX ?? p.x;
-  const sink = p.sink ? 0.1 : 0;
-  return { at: p.at, x: x + LH * 0.05, y: LH * (0.975 - 0.66 * 0.85 + sink) };
+  const stX = p.out ? p.toX : p.toX ?? p.x;
+  const cam = S.story.beats[i].camera;
+  const F = dollFrame(stX, cam.zoom, cam.x, LH * cam.zoom / VIEW_UNITS, p.sink);
+  const lean = p.tilt * LEAN * F.dir;
+  const hipY = F.feetY - (578 - 400) * F.d;
+  const r = (400 - 40) * F.d;                       // hips -> top of the head
+  return { at: p.at, x: F.x + Math.sin(lean) * r + F.dir * 18 * F.d, y: hipY - Math.cos(lean) * r - 10 * F.d };
 }
 
 function setEffects(names, instant) {
@@ -433,7 +484,10 @@ function setEffects(names, instant) {
     const e = S.fx.get(name);
     if (e && e.target === 1) continue;
     if (e && !e.selfFade) { e.target = 1; continue; }
-    const fx = makeEffect(name, seedBase + hash(name), name === 'zzz' || name === 'sparkle-burst' ? place : {});
+    // zzz and bursts start at her; the moon keeps to the other side of the sky from her
+    const opts = name === 'zzz' || name === 'sparkle-burst' ? place
+      : name === 'moon' || name === 'moon-rise' ? { at: place.at === 'right' ? 'left' : 'right' } : {};
+    const fx = makeEffect(name, seedBase + hash(name), opts);
     const far = (SCENERY_LAYERS[name] || (FAR_EFFECTS.has(name) ? 'far' : 'near')) === 'far';
     if (e) S.fx.set(name + '~' + S.beat, e);   // keep the old one fading out under another key
     S.fx.set(name, { fx, alpha: fx.scenery || instant ? 1 : 0, target: 1, far, name });
@@ -633,9 +687,9 @@ function lightAt(T) {
   const last = story.beats[story.beats.length - 1];
   const inLast = clamp((T - last.start) / last.secs, 0, 1);
   return {
-    night: 0.22 + 0.4 * smooth(p * 1.15) + 0.2 * smooth(inLast),   // picture day -> night
+    night: 0.12 + 0.3 * smooth(p * 1.15) + 0.25 * smooth(inLast),  // picture day -> moonlit night (colours stay clear)
     dusk: 0.16 * (1 - smooth(p * 1.6)),                            // warm dusk glow early on
-    dim: 0.04 + 0.12 * smooth(p) + 0.22 * smooth(inLast),          // whole-film dimming
+    dim: 0.02 + 0.08 * smooth(p) + 0.24 * smooth(inLast),          // the scene dims, mostly at goodnight
     vig: 0.55 + 0.25 * smooth(p) + 0.15 * smooth(inLast),
   };
 }
@@ -712,53 +766,44 @@ function draw() {
   ctx.globalAlpha = 0.16 + light.dusk * 0.8;
   ctx.drawImage(glow, -100, -100, 800, 800);
   ctx.globalAlpha = 1;
-  if (pic) {
-    ctx.drawImage(mixed(pic.day, pic.night, light.night), 0, 0, 600, 600);
-  }
-  for (const a of beat.actors) {
-    const sprite = S.assets && S.assets.actors.get(a.regions.join('|'));
-    if (!sprite) continue;
+  const layers = S.assets && S.assets.layers.get(i);
+  const L = layers && layers.data;
+  if (L) {
+    // split in depth: what is behind, each moving part, then what sits in front of it
+    ctx.drawImage(mixed(L.back.day, L.back.night, light.night), 0, 0, 600, 600);
     const env = smooth(u / 1.1) * smooth((beat.secs - u) / 0.9);
-    if (env <= 0.001) continue;
-    const m = actorMotion(a.move, A, a.amount * (reducedMotion() ? 0.3 : 1));
-    ctx.save();
-    ctx.translate(a.pivot[0] + m.dx * env, a.pivot[1] + m.dy * env);
-    ctx.rotate(m.rot * env);
-    ctx.scale(1 + (m.sx - 1) * env, 1 + (m.sy - 1) * env);
-    ctx.translate(-a.pivot[0], -a.pivot[1]);
-    if (m.glow) {
-      ctx.globalAlpha = env * 0.35 * m.glow;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(sprite.day, sprite.x - 4, sprite.y - 4, sprite.w + 8, sprite.h + 8);
-      ctx.globalCompositeOperation = 'source-over';
+    for (const ai of L.order) {
+      drawActor(beat.actors[ai], env, A, light);
+      for (const f of L.fronts) if (f.after === ai) ctx.drawImage(mixed(f.day, f.night, light.night), f.x, f.y, f.w, f.h);
     }
-    ctx.globalAlpha = env;
-    ctx.drawImage(mixed(sprite.day, sprite.night, light.night), sprite.x, sprite.y, sprite.w, sprite.h);
-    ctx.restore();
+  } else if (pic) {
+    ctx.drawImage(mixed(pic.day, pic.night, light.night), 0, 0, 600, 600);
   }
   ctx.restore();
 
-  // 4. the friend
+  // 4. the night settles on the scene (the friend, our star, stays softly lit in front of it)
+  ctx.setTransform(bs, 0, 0, bs, 0, 0);
+  ctx.fillStyle = `rgba(10, 6, 30, ${light.dim})`;
+  ctx.fillRect(0, 0, LW, LH);
+  const dimFx = S.fx.get('dim');
+  if (dimFx && dimFx.alpha > 0.001) drawEffect(ctx, dimFx, A, camFor(1), bs);
+
+  // 5. the friend
   if (doll && doll.alpha > 0.001) drawDoll(doll, A, cam, k, light);
 
-  // 5. near effects
-  const near = [...S.fx.values()].filter((e) => !e.far && e.alpha > 0.001);
-  near.sort((a, b) => (a.name === 'dim') - (b.name === 'dim'));
-  for (const e of near) drawEffect(ctx, e, A, camFor(1), bs);
+  // 6. near effects
+  for (const e of S.fx.values()) if (!e.far && e.alpha > 0.001 && e !== dimFx) drawEffect(ctx, e, A, camFor(1), bs);
   drawTaps();
 
   // 6. light: dusk warmth, dimming, vignette
   ctx.setTransform(bs, 0, 0, bs, 0, 0);
   if (light.dusk > 0.005) {
-    const g = ctx.createRadialGradient(LW * 0.85, LH * 0.05, 0, LW * 0.85, LH * 0.05, LW * 0.7);
-    g.addColorStop(0, `rgba(255, 170, 120, ${light.dusk})`);
-    g.addColorStop(1, 'rgba(255, 170, 120, 0)');
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = g; ctx.fillRect(0, 0, LW, LH);
+    ctx.globalAlpha = light.dusk;
+    ctx.drawImage(duskSprite(), 0, 0, LW, LH);
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
-  ctx.fillStyle = `rgba(10, 6, 30, ${light.dim})`;
-  ctx.fillRect(0, 0, LW, LH);
   ctx.globalAlpha = light.vig;
   ctx.drawImage(getVignette(), 0, 0, LW, LH);
   ctx.globalAlpha = 1;
@@ -778,6 +823,26 @@ function draw() {
   }
 }
 
+function drawActor(a, env, A, light) {
+  const sprite = a && S.assets && S.assets.actors.get(a.regions.join('|'));
+  if (!sprite) return;
+  const m = actorMotion(a.move, A, a.amount * (reducedMotion() ? 0.3 : 1));
+  ctx.save();
+  ctx.translate(a.pivot[0] + m.dx * env, a.pivot[1] + m.dy * env);
+  ctx.rotate(m.rot * env);
+  ctx.scale(1 + (m.sx - 1) * env, 1 + (m.sy - 1) * env);
+  ctx.translate(-a.pivot[0], -a.pivot[1]);
+  if (m.glow && env > 0.01) {
+    ctx.globalAlpha = env * 0.3 * m.glow;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(sprite.day, sprite.x - 4, sprite.y - 4, sprite.w + 8, sprite.h + 8);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.globalAlpha = 1;
+  ctx.drawImage(mixed(sprite.day, sprite.night, light.night), sprite.x, sprite.y, sprite.w, sprite.h);
+  ctx.restore();
+}
+
 function drawEffect(c, e, A, cam, scale) {
   c.save();
   c.globalAlpha = e.alpha;
@@ -788,18 +853,49 @@ function drawEffect(c, e, A, cam, scale) {
   c.globalCompositeOperation = 'source-over';
 }
 
+let sparkleSpr = null, moonSpr = null;
+function sparkleSprite() {
+  if (sparkleSpr) return sparkleSpr;
+  sparkleSpr = art.makeCanvas(36, 36);
+  const g = sparkleSpr.getContext('2d');
+  const rg = g.createRadialGradient(18, 18, 0, 18, 18, 18);
+  rg.addColorStop(0, 'rgba(255, 240, 200, 0.85)');
+  rg.addColorStop(1, 'rgba(255, 240, 200, 0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 36, 36);
+  return sparkleSpr;
+}
+/** A real crescent (disc minus a bite), with a sleepy smile, glow included. Drawn once. */
+function moonSprite() {
+  if (moonSpr) return moonSpr;
+  const S2 = 320, c = S2 / 2;
+  moonSpr = art.makeCanvas(S2, S2);
+  const g = moonSpr.getContext('2d');
+  const glow = g.createRadialGradient(c, c, 0, c, c, c);
+  glow.addColorStop(0, 'rgba(255, 226, 160, 0.35)');
+  glow.addColorStop(1, 'rgba(255, 226, 160, 0)');
+  const disc = art.makeCanvas(S2, S2), d = disc.getContext('2d');
+  d.fillStyle = '#ffd98a';
+  d.beginPath(); d.arc(c, c, 52, 0, TAU); d.fill();
+  d.globalCompositeOperation = 'destination-out';
+  d.beginPath(); d.arc(c + 30, c - 18, 46, 0, TAU); d.fill();
+  d.globalCompositeOperation = 'source-over';
+  d.strokeStyle = '#8a5a2b'; d.lineWidth = 3; d.lineCap = 'round';
+  d.beginPath(); d.arc(c - 28, c + 8, 6, 0.15 * Math.PI, 0.85 * Math.PI); d.stroke();
+  g.fillStyle = glow; g.fillRect(0, 0, S2, S2);
+  g.drawImage(disc, 0, 0);
+  return moonSpr;
+}
+
 function drawTaps() {
+  const spr = sparkleSprite();
   for (const t of S.taps) {
-    const a = 1 - t.age / 1.6;
+    ctx.globalAlpha = Math.max(0, 1 - t.age / 1.6);
     for (let n = 0; n < 7; n++) {
       const ang = n / 7 * TAU + t.seed, r = 8 + t.age * 46;
-      const x = t.x + Math.cos(ang) * r, y = t.y + Math.sin(ang) * r - t.age * 10;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
-      g.addColorStop(0, `rgba(255, 240, 200, ${0.85 * a})`);
-      g.addColorStop(1, 'rgba(255, 240, 200, 0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 9, y - 9, 18, 18);
+      ctx.drawImage(spr, t.x + Math.cos(ang) * r - 9, t.y + Math.sin(ang) * r - t.age * 10 - 9, 18, 18);
     }
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawEnding(k, A) {
@@ -807,28 +903,31 @@ function drawEnding(k, A) {
   ctx.fillRect(0, 0, LW, LH);
   const a = smooth((k - 0.3) / 0.7);
   if (a <= 0) return;
-  const x = LW / 2, y = LH * 0.44 + Math.sin(A * 0.8) * 3;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 150);
-  g.addColorStop(0, `rgba(255, 226, 160, ${0.35 * a})`);
-  g.addColorStop(1, 'rgba(255, 226, 160, 0)');
-  ctx.fillStyle = g; ctx.fillRect(x - 150, y - 150, 300, 300);
-  ctx.save();
+  // high in the sky, above the end buttons
+  const x = LW / 2, y = LH * 0.3 + Math.sin(A * 0.8) * 3;
   ctx.globalAlpha = a;
-  ctx.fillStyle = '#ffd98a';
-  ctx.beginPath(); ctx.arc(x, y, 52, 0, TAU); ctx.arc(x + 26, y - 16, 44, 0, TAU, true); ctx.fill('evenodd');
-  ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(x - 26, y + 4, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  ctx.restore();
+  ctx.drawImage(moonSprite(), x - 160, y - 160, 320, 320);
+  ctx.globalAlpha = 1;
 }
 
 /* the dressed friend */
+/** Where the friend stands for a camera: x, feet line, height. In close-ups she steps a little aside and is a bit smaller. */
+function dollFrame(stX, zoom, camX, k, sink) {
+  const out = smooth((zoom - 1.25) / 0.6);
+  const side = stX < LW * 0.4 ? -1 : stX > LW * 0.6 ? 1 : 0;
+  const H = LH * 0.66 * (1 + (zoom - 1) * 0.07) * (1 - 0.1 * out * Math.abs(side));
+  const x = stX + side * out * LW * 0.04 - (camX - 300) * k * 0.05;
+  return { x, H, d: H / 600, feetY: LH * 0.975 + sink * H * 0.06, dir: x < LW / 2 ? 1 : -1 };
+}
+const LEAN = 0.24;   // how far she leans back on her cloud when asleep (radians)
+
 function drawDoll(st, A, cam, k, light) {
   const D = S.assets.doll;
   const rm = reducedMotion();
-  const H = LH * 0.66 * (1 + (cam.zoom - 1) * 0.07);
-  const d = H / 600;
-  let x = st.x - (cam.x - 300) * k * 0.05;
-  let feetY = LH * 0.975 + st.sink * H * 0.1;
+  const F = dollFrame(st.x, cam.zoom, cam.x, k, st.sink);
+  const H = F.H, d = F.d;
+  let x = F.x;
+  const feetY = F.feetY;
   let rot = 0, sx = 1, sy = 1, dy = 0;
   const mu = st.moveU;
   const breathe = Math.sin(A * TAU / (st.move === 'sleep' ? 5.2 : 3.8));
@@ -854,8 +953,10 @@ function drawDoll(st, A, cam, k, light) {
         if (!rm) {
           const cyc = mu % 4.5;
           const p = smooth(cyc / 2.4);
-          sx *= Math.cos(p * TAU) * ramp + (1 - ramp);
-          if (Math.abs(sx) < 0.06) sx = sx < 0 ? -0.06 : 0.06;
+          // a turn, never squashed to a sliver: |scaleX| stays >= 0.4, with a little sway to sell the spin
+          const c = Math.cos(p * TAU) * ramp + (1 - ramp);
+          sx *= Math.sign(c || 1) * Math.max(0.4, Math.abs(c));
+          rot += 0.05 * Math.sin(p * TAU) * ramp;
           dy -= Math.sin(p * Math.PI) * 8 * ramp;
         } else rot += 0.03 * Math.sin(mu * 1.5);
         break;
@@ -872,19 +973,18 @@ function drawDoll(st, A, cam, k, light) {
       default: break;
     }
   }
-  rot += st.tilt * 0.1;
+  rot += st.tilt * LEAN * F.dir;
   // blink (not with sunglasses)
   if (!D.glasses) {
     const ph = (A + 1.3) % 4.4;
     if (ph < 0.18) eyes = Math.max(eyes, Math.sin(ph / 0.18 * Math.PI));
   }
-  // soft spotlight + shadow
+  // a fluffy cloud to sit and sleep on, BEHIND her (her outfit stays in view)
+  if (st.sink > 0.01) drawCushion(x + F.dir * H * 0.05 * st.tilt, feetY, H, st.sink * st.alpha, A);
+  // soft spotlight + shadow (cached sprites)
   ctx.save();
   ctx.globalAlpha = st.alpha;
-  const hg = ctx.createRadialGradient(x, feetY - H * 0.45, 0, x, feetY - H * 0.45, H * 0.6);
-  hg.addColorStop(0, 'rgba(255, 220, 180, 0.16)');
-  hg.addColorStop(1, 'rgba(255, 220, 180, 0)');
-  ctx.fillStyle = hg; ctx.fillRect(x - H * 0.6, feetY - H * 1.05, H * 1.2, H * 1.2);
+  ctx.drawImage(spotSprite(), x - H * 0.6, feetY - H * 1.05, H * 1.2, H * 1.2);
   ctx.fillStyle = 'rgba(6, 4, 20, 0.35)';
   ctx.beginPath(); ctx.ellipse(x, LH * 0.975 - 2, H * 0.14 * (1 + dy / 200), H * 0.025, 0, 0, TAU); ctx.fill();
 
@@ -894,7 +994,7 @@ function drawDoll(st, A, cam, k, light) {
   ctx.translate(0, hipY); ctx.rotate(rot); ctx.translate(0, -hipY);
   ctx.scale(sx * d, sy * d);
   ctx.translate(-150, -578);
-  const nightA = light.night * 0.7;
+  const nightA = light.night * 0.5;
   const pair = (img, night) => { if (img) ctx.drawImage(mixed(img, night, nightA), 0, 0, 300, 600); };
   if (wave > 0 && D.lower && D.upper) {
     pair(D.lower, D.lowerNight);
@@ -907,8 +1007,30 @@ function drawDoll(st, A, cam, k, light) {
     ctx.beginPath(); ctx.ellipse(150, 118, 4 + 2 * mouth, 3 + 6 * mouth, 0, 0, TAU); ctx.fill(); ctx.stroke();
   }
   ctx.restore();
-  // a fluffy cloud cushion for sitting and sleeping
-  if (st.sink > 0.01) drawCushion(x, LH * 0.975, H, st.sink * st.alpha, A);
+}
+
+let dusk = null;
+function duskSprite() {
+  if (dusk) return dusk;
+  dusk = art.makeCanvas(LW / 4, LH / 4);
+  const g = dusk.getContext('2d');
+  const rg = g.createRadialGradient(LW * 0.85 / 4, LH * 0.05 / 4, 0, LW * 0.85 / 4, LH * 0.05 / 4, LW * 0.7 / 4);
+  rg.addColorStop(0, 'rgba(255, 170, 120, 1)');
+  rg.addColorStop(1, 'rgba(255, 170, 120, 0)');
+  g.fillStyle = rg; g.fillRect(0, 0, dusk.width, dusk.height);
+  return dusk;
+}
+
+let spot = null;
+function spotSprite() {
+  if (spot) return spot;
+  spot = art.makeCanvas(128, 128);
+  const g = spot.getContext('2d');
+  const hg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  hg.addColorStop(0, 'rgba(255, 220, 180, 0.16)');
+  hg.addColorStop(1, 'rgba(255, 220, 180, 0)');
+  g.fillStyle = hg; g.fillRect(0, 0, 128, 128);
+  return spot;
 }
 
 function drawRaisedArm(D, w, A) {
@@ -956,22 +1078,19 @@ function drawLids(D, c) {
   }
 }
 
-function drawCushion(x, groundY, H, a, A) {
-  const w = H * 0.26, h = H * 0.13;
-  const cy = groundY - H * 0.16 + Math.sin(A * 0.9) * 1.5;
+function drawCushion(x, feetY, H, a, A) {
+  const w = H * 0.34, h = H * 0.16;
+  const cy = feetY - H * 0.2 + Math.sin(A * 0.9) * 1.5;
   ctx.save();
   ctx.globalAlpha = smooth(a);
-  const g = ctx.createRadialGradient(x, cy - h, 0, x, cy - h, w * 1.4);
-  g.addColorStop(0, 'rgba(255, 230, 245, 0.3)'); g.addColorStop(1, 'rgba(255, 230, 245, 0)');
-  ctx.fillStyle = g; ctx.fillRect(x - w * 1.4, cy - h - w * 1.4, w * 2.8, w * 2.8);
-  const lg = ctx.createLinearGradient(0, cy - h, 0, cy + h * 0.6);
-  lg.addColorStop(0, '#f6efff'); lg.addColorStop(1, '#b9a9e6');
+  ctx.drawImage(spotSprite(), x - w * 1.6, cy - w * 1.6, w * 3.2, w * 3.2);
+  const lg = ctx.createLinearGradient(0, cy - h * 1.2, 0, cy + h * 1.2);
+  lg.addColorStop(0, '#f8f2ff'); lg.addColorStop(1, '#b7a7e4');
   ctx.fillStyle = lg;
   ctx.beginPath();
-  const bumps = [[-0.78, 0.15, 0.36], [-0.42, -0.25, 0.48], [0, -0.42, 0.55], [0.42, -0.25, 0.48], [0.78, 0.15, 0.36]];
+  const bumps = [[-0.85, 0.25, 0.5], [-0.45, -0.35, 0.62], [0.05, -0.6, 0.72], [0.5, -0.32, 0.62], [0.88, 0.25, 0.5]];
   for (const [bx, by, br] of bumps) { ctx.moveTo(x + bx * w + br * h * 1.6, cy + by * h); ctx.arc(x + bx * w, cy + by * h, br * h * 1.6, 0, TAU); }
-  ctx.rect(x - w * 0.8, cy - h * 0.1, w * 1.6, h * 1.4);
-  for (const bx of [-0.95, 0.95]) { ctx.moveTo(x + bx * w + h * 0.7, cy + h * 0.9); ctx.arc(x + bx * w, cy + h * 0.9, h * 0.7, 0, TAU); }
+  ctx.rect(x - w * 0.88, cy, w * 1.76, h * 1.05);
   ctx.fill();
   ctx.restore();
 }
@@ -1023,21 +1142,24 @@ function snapshotForFade() {
 function setCaption(text) {
   S.words = String(text).split(/\s+/).filter(Boolean);
   S.wordIdx = -1;
+  // reading-time weights, worked out once per beat
+  let acc = 0;
+  const w = S.words.map((x) => x.length + 2 + (/[.,!?;:]$/.test(x) ? 4 : 0));
+  const total = w.reduce((a, b) => a + b, 0) || 1;
+  S.wordEnds = w.map((v) => (acc += v) / total);
+  S.wordTotal = total;
   captionEl.innerHTML = S.words.map((w, i) => `<span class="w" data-i="${i}">${esc(w)}</span>`).join(' ');
   S.speech.boundary = false;
 }
 
 function estimateWord(u, secs) {
-  const words = S.words;
-  if (!words.length) return -1;
-  const weights = words.map((w) => w.length + 2 + (/[.,!?;:]$/.test(w) ? 4 : 0));
-  const total = weights.reduce((a, b) => a + b, 0);
-  const speakSecs = clamp(total / 13.5, 1.2, Math.max(1.2, secs - 1));
+  const ends = S.wordEnds;
+  if (!S.words.length || !ends) return -1;
+  const speakSecs = clamp(S.wordTotal / 13.5, 1.2, Math.max(1.2, secs - 1));
   const p = (u - 0.35) / speakSecs;
   if (p < 0) return -1;
-  let acc = 0;
-  for (let i = 0; i < words.length; i++) { acc += weights[i] / total; if (p < acc) return i; }
-  return words.length;
+  for (let i = 0; i < ends.length; i++) if (p < ends[i]) return i;
+  return S.words.length;
 }
 
 function updateCaption() {
@@ -1202,11 +1324,12 @@ function startRecording() {
   } catch (err) {
     console.warn('[story] recording not possible', err);
     S.recording = null; sizeCanvas();
-    try { recDest && audio.bus.disconnect(recDest); } catch { /* ignore */ }
+    try { recDest && audio.bus.disconnect(recDest); recDest.stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+    canRecord = false;
     btn.record.hidden = true;
     return;
   }
-  const r = { rec, chunks: [], mime: (rec.mimeType || mime || 'video/webm').split(';')[0], recDest, story: S.story, startedAt: performance.now(), thumb: null };
+  const r = { rec, stream: rec.stream, chunks: [], mime: (rec.mimeType || mime || 'video/webm').split(';')[0], recDest, story: S.story, startedAt: performance.now(), thumb: null };
   rec.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   S.recording = r;
   btn.record.setAttribute('aria-pressed', 'true');
@@ -1237,14 +1360,28 @@ function stopRecording(save = true) {
   const done = new Promise((resolve) => {
     r.rec.onstop = async () => {
       try { r.recDest && audio.bus.disconnect(r.recDest); } catch { /* ignore */ }
+      // no live capture left behind: stop every track of the canvas and music streams
+      for (const st of [r.stream, r.recDest && r.recDest.stream]) {
+        try { st && st.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+      }
       const blob = new Blob(r.chunks, { type: r.mime });
       if (!save || !blob.size) { resolve(null); return; }
       const fr = friend();
-      const saved = await store.saveMovie({
+      const rec = {
         storyId: r.story.id, title: r.story.title, createdAt: Date.now(), thumb: r.thumb || '', blob, mime: r.mime,
         snapshot: { fills: store.loadFills(r.story.pageId), friend: fr.id, outfit: store.loadOutfit() },
-      }).catch(() => null);
-      S.lastSaved = saved ? saved.id : null;
+      };
+      let saved = await store.saveMovie(rec).catch(() => null);
+      if (!saved) {
+        // the device would not keep it: say so gently, keep it for this visit, and stop offering to record
+        saved = { ...rec, id: 'mem-' + Date.now().toString(36), memory: true };
+        S.memMovies.unshift(saved);
+        S.memMovies.length = Math.min(S.memMovies.length, 3);
+        canRecord = false;
+        btn.record.hidden = true;
+        toast('sad');
+      }
+      S.lastSaved = saved.id;
       resolve(saved);
     };
   });
@@ -1264,29 +1401,45 @@ const EMPTY_MOVIES = `<div class="empty"><svg viewBox="0 0 120 90" aria-hidden="
   <rect x="14" y="22" width="76" height="54" rx="12" fill="#ffb3d6" stroke="#fff4dc" stroke-width="4"/>
   <path d="M90 40l18-10v38l-18-10z" fill="#ffe7b0" stroke="#fff4dc" stroke-width="4" stroke-linejoin="round"/>
   <circle cx="34" cy="49" r="9" fill="#ff6f8f"/>
-  <path d="M100 6a10 10 0 1 0 8 15 8 8 0 1 1-8-15z" fill="#ffd98a"/></svg></div>`;
+  <path d="M100 6a10 10 0 1 0 8 15 8 8 0 1 1-8-15z" fill="#ffd98a"/></svg></div>
+  <div class="empty-make"><button type="button" id="btn-make-movie" class="ctl round big" aria-label="Make a movie" title="Make a movie">
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="5" y="14" width="27" height="22" rx="6" fill="#ffb3d6" stroke="#4a2f6b" stroke-width="3"/>
+    <path d="M32 21l10-6v20l-10-6z" fill="#ffe7b0" stroke="#4a2f6b" stroke-width="3" stroke-linejoin="round"/><circle cx="14" cy="25" r="4.4" fill="#ff5f7e"/></svg>
+  </button></div>`;
 
 async function openMovies() {
   leavePlayer(true);
+  S.armRecord = false;
+  body.classList.remove('arm-record');
   show('movies');
   setHash('');
   await (S.savePromise || Promise.resolve());
-  const list = await store.listMovies();
+  const list = [...S.memMovies, ...await store.listMovies()];
   if (S.screen !== 'movies') return;
   moviesGrid.innerHTML = list.length ? list.map((m) => {
     const when = m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '';
     return `<button type="button" class="card movie-card" role="listitem" data-movie="${esc(m.id)}" aria-label="${esc(m.title)}" title="${esc(m.title)} ${esc(when)}">
       <span class="card-pic">${m.thumb ? `<img src="${esc(m.thumb)}" alt="">` : ''}</span><span class="card-name">${esc(m.title)}</span></button>`;
   }).join('') : EMPTY_MOVIES;
+  const make = $('#btn-make-movie', moviesGrid);
+  if (make) make.hidden = !canRecord;
 }
 moviesGrid.addEventListener('click', (e) => {
+  if (e.target.closest('#btn-make-movie')) {
+    // pick a story next: it starts recording straight away
+    click();
+    S.armRecord = true;
+    goShelf();
+    body.classList.add('arm-record');
+    return;
+  }
   const card = e.target.closest('.movie-card');
   if (card) { click(); openMovie(card.dataset.movie); }
 });
 
 let movieUrl = null, movieRec = null;
 async function openMovie(id) {
-  const m = await store.getMovie(id);
+  const m = S.memMovies.find((x) => x.id === id) || await store.getMovie(id);
   if (!m || !m.blob) return;
   closeMovieUrl();
   movieRec = m;
@@ -1296,7 +1449,33 @@ async function openMovie(id) {
   video.muted = S.muted;
   video.play().catch(() => {});
   btn.moviePlay.setAttribute('aria-pressed', 'true');
+  disarmDelete();
 }
+
+/* grown-up delete: tap once to arm (the bin turns into a tick), tap again within 4 s to delete */
+let deleteTimer = 0;
+function disarmDelete() {
+  clearTimeout(deleteTimer);
+  btn.movieDelete.classList.remove('armed');
+  btn.movieDelete.setAttribute('aria-label', 'Delete this movie (for grown-ups)');
+}
+btn.movieDelete.addEventListener('click', async () => {
+  click();
+  if (!movieRec) return;
+  if (!btn.movieDelete.classList.contains('armed')) {
+    btn.movieDelete.classList.add('armed');
+    btn.movieDelete.setAttribute('aria-label', 'Tap again to delete this movie');
+    deleteTimer = setTimeout(disarmDelete, 4000);
+    return;
+  }
+  disarmDelete();
+  const id = movieRec.id;
+  S.memMovies = S.memMovies.filter((m) => m.id !== id);
+  if (!movieRec.memory) await store.deleteMovie(id);
+  closeMovieUrl();
+  movieRec = null;
+  openMovies();
+});
 function closeMovieUrl() {
   try { video.pause(); video.removeAttribute('src'); video.load(); } catch { /* ignore */ }
   if (movieUrl) { URL.revokeObjectURL(movieUrl); movieUrl = null; }
@@ -1309,9 +1488,13 @@ video.addEventListener('ended', () => btn.moviePlay.setAttribute('aria-pressed',
 /* Buttons and input                                                    */
 /* ------------------------------------------------------------------ */
 
-btn.home.addEventListener('click', () => {
+btn.home.addEventListener('click', async () => {
   click();
   stopSpeech();
+  if (S.recording) {
+    const saving = stopRecording(true);
+    await Promise.race([saving, new Promise((r) => setTimeout(r, 2500))]);
+  }
   setTimeout(() => { location.href = '../'; }, 60);
 });
 btn.back.addEventListener('click', () => { click(); goShelf(); });
@@ -1370,7 +1553,21 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointerdown', () => { S.lastInput = performance.now(); body.classList.remove('calm'); }, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.playing && !S.recording) pause(); });
+// a hidden tab stops drawing: pause the story (and the movie recorder with it) rather than record a still frame
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.playing) pause(); });
+
+// keyboard: Space = play/pause, Escape = back
+addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const onButton = e.target && e.target.closest && e.target.closest('button');
+  if ((e.key === ' ' || e.code === 'Space') && !onButton) {
+    if (S.screen === 'player' && S.loaded) { e.preventDefault(); unlockAudio(); S.playing ? pause() : resume(); }
+    else if (S.screen === 'movie') { e.preventDefault(); btn.moviePlay.click(); }
+  } else if (e.key === 'Escape') {
+    if (S.screen === 'player' || S.screen === 'movies') { e.preventDefault(); goShelf(); }
+    else if (S.screen === 'movie') { e.preventDefault(); closeMovieUrl(); openMovies(); }
+  }
+});
 
 /* ------------------------------------------------------------------ */
 /* The frame loop                                                       */
@@ -1442,8 +1639,9 @@ applyRead();
 renderShelf();
 function fromHash() {
   const m = /^#play=([\w-]+)/.exec(location.hash || '');
-  if (m && STORY_BY_ID.has(m[1])) { if (!S.story || S.story.id !== m[1]) openStory(m[1], { autoplay: false }); }
-  else if (S.screen !== 'shelf' && !location.hash) goShelf();
+  if (m && STORY_BY_ID.has(m[1])) { if (!S.story || S.story.id !== m[1] || S.screen !== 'player') openStory(m[1], { autoplay: false }); }
+  else if (S.screen === 'player' || /^#play=/.test(location.hash || '')) goShelf();
 }
 addEventListener('hashchange', fromHash);
+addEventListener('popstate', fromHash);
 if (/^#play=/.test(location.hash || '')) fromHash(); else show('shelf');

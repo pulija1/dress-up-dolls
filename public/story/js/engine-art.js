@@ -94,19 +94,34 @@ export function effectiveFills(page, fills) {
   return out;
 }
 
-function paintedRegions(page, fills, { bgAlpha = 1 } = {}) {
-  const { doc, regionEls } = parsePage(page);
+function paintedRegions(page, fills, { bgAlpha = 1, skip = null, only = null } = {}) {
+  const { doc } = parsePage(page);
   if (!doc) return '';
   const eff = effectiveFills(page, fills);
-  for (const [id, els] of regionEls) {
-    for (const el of els) {
-      el.setAttribute('fill', eff[id]);
-      if (id === 'bg' && bgAlpha < 1) el.setAttribute('fill-opacity', String(bgAlpha));
-      else el.removeAttribute('fill-opacity');
-    }
-  }
   const ser = new XMLSerializer();
-  return [...doc.getElementById('r').childNodes].map((n) => ser.serializeToString(n)).join('');
+  let out = '';
+  for (const el of doc.getElementById('r').querySelectorAll('[data-region]')) {
+    const id = el.getAttribute('data-region');
+    if ((skip && skip.has(id)) || (only && !only.has(id))) continue;
+    el.setAttribute('fill', eff[id]);
+    if (id === 'bg' && bgAlpha < 1) el.setAttribute('fill-opacity', String(bgAlpha));
+    else el.removeAttribute('fill-opacity');
+    out += ser.serializeToString(el);
+  }
+  return out;
+}
+
+/** Plain (unfilled, unclassed) copies of some regions' shapes, for masks, clips and outlines. */
+function plainShapes(page, ids) {
+  const { regionEls } = parsePage(page);
+  const ser = new XMLSerializer();
+  let out = '';
+  for (const id of ids) for (const el of regionEls.get(id) || []) {
+    const p = el.cloneNode(true);
+    p.removeAttribute('fill'); p.removeAttribute('fill-opacity'); p.removeAttribute('class'); p.removeAttribute('data-region');
+    out += ser.serializeToString(p);
+  }
+  return out.replace(/\sxmlns="[^"]*"/g, '');
 }
 
 /** A standalone SVG document of the coloured page (also used for the shelf thumbnails). */
@@ -145,7 +160,7 @@ export function svgToImage(svg) {
 }
 
 /** Multiply-tint a canvas towards a night colour, keeping its alpha. */
-function nightVersion(src, tint = 'rgb(92, 98, 170)', lift = 'rgba(40, 30, 90, 0.18)') {
+function nightVersion(src, tint = 'rgb(124, 128, 192)', lift = 'rgba(60, 50, 120, 0.12)') {
   const c = makeCanvas(src.width, src.height);
   const g = c.getContext('2d');
   g.drawImage(src, 0, 0);
@@ -191,19 +206,129 @@ export function roundRect(g, x, y, w, h, r) {
 /* The coloured picture                                                 */
 /* ------------------------------------------------------------------ */
 
-export async function buildPicture(page, fills, defs, px = 1400) {
-  const svg = pictureSvg(page, fills, defs, { px, bgAlpha: BG_ALPHA });
+/** Soft edges for the artwork: wider at the sides and bottom (hills melt into the sky), thin at the top (crowns stay crisp). */
+function edgeMask(px, side, top, bottom) {
+  const c = makeCanvas(px, px), g = c.getContext('2d');
+  const h = g.createLinearGradient(0, 0, px, 0);
+  h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(side / px, '#000'); h.addColorStop(1 - side / px, '#000'); h.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = h; g.fillRect(0, 0, px, px);
+  const v = g.createLinearGradient(0, 0, 0, px);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(top / px, '#000'); v.addColorStop(1 - bottom / px, '#000'); v.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = v; g.fillRect(0, 0, px, px);
+  return c;
+}
+const featherCache = new Map();
+function artEdge(px) {
+  const key = 'edge|' + px;
+  if (!featherCache.has(key)) { const u = px / 600; featherCache.set(key, edgeMask(px, 34 * u, 8 * u, 30 * u)); }
+  return featherCache.get(key);
+}
+function feather(px, f, r) {
+  const key = `${px}|${f}|${r}`;
+  if (!featherCache.has(key)) featherCache.set(key, featherMask(px, f, r));
+  return featherCache.get(key);
+}
+
+async function rasterTo(svg, w, h) {
   const img = await svgToImage(svg);
   if (!img) return null;
-  const day = makeCanvas(px, px);
-  const g = day.getContext('2d');
-  try { g.drawImage(img, 0, 0, px, px); } catch { return null; }
-  // melt the square edges into the sky
+  const c = makeCanvas(w, h);
+  try { c.getContext('2d').drawImage(img, 0, 0, w, h); } catch { return null; }
+  return c;
+}
+
+const head = (vb, w, h) => `<svg xmlns="${SVG_NS}" viewBox="${vb}" width="${Math.round(w)}" height="${Math.round(h)}">`;
+
+/**
+ * The page background alone: the child's colour, see-through, with very soft edges so it melts into the night sky.
+ * The artwork is drawn over it with only a thin soft edge (nothing near the edges fades away).
+ */
+async function backgroundLayer(page, fills, defs, px) {
   const unit = px / 600;
+  const c = await rasterTo(`${head('0 0 600 600', px, px)}${defsOf(defs)}${paintedRegions(page, fills, { only: new Set(['bg']) })}</svg>`, px, px);
+  if (!c) return makeCanvas(px, px);
+  const g = c.getContext('2d');
   g.globalCompositeOperation = 'destination-in';
-  g.drawImage(featherMask(px, 40 * unit, 80 * unit), 0, 0);
-  g.globalCompositeOperation = 'source-over';
-  return { day, night: nightVersion(day), size: px, unit };
+  g.globalAlpha = BG_ALPHA;
+  g.drawImage(feather(px, 90 * unit, 120 * unit), 0, 0);
+  return c;
+}
+
+/** Artwork (all regions but the background and `skip`) + lines; lines under `maskOut` regions are removed. */
+async function artLayer(page, fills, defs, px, { skip = null, maskOut = null } = {}) {
+  const unit = px / 600;
+  const sk = new Set(['bg', ...(skip || [])]);
+  const mask = maskOut && maskOut.length
+    ? `<defs><mask id="st-mo" maskUnits="userSpaceOnUse" x="-60" y="-60" width="720" height="720"><rect x="-60" y="-60" width="720" height="720" fill="#fff"/>` +
+      `<g fill="#000" stroke="#000" stroke-width="7" stroke-linejoin="round">${plainShapes(page, maskOut)}</g></mask></defs>` : '';
+  const svg = `${head('0 0 600 600', px, px)}${defsOf(defs)}${mask}<g>${paintedRegions(page, fills, { skip: sk })}</g>` +
+    `<g fill="none"${mask ? ' mask="url(#st-mo)"' : ''}>${page.lines || ''}</g></svg>`;
+  const c = await rasterTo(svg, px, px);
+  if (!c) return null;
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(artEdge(px), 0, 0);
+  return c;
+}
+
+function compose(bgLayer, art) {
+  const c = makeCanvas(art.width, art.height);
+  const g = c.getContext('2d');
+  if (bgLayer) g.drawImage(bgLayer, 0, 0, c.width, c.height);
+  g.drawImage(art, 0, 0);
+  return c;
+}
+
+export async function buildPicture(page, fills, defs, px = 1400) {
+  const [bgLayer, art] = await Promise.all([backgroundLayer(page, fills, defs, px), artLayer(page, fills, defs, px)]);
+  if (!art) return null;
+  const day = compose(bgLayer, art);
+  return { day, night: nightVersion(day), size: px, unit: px / 600, bgLayer };
+}
+
+/**
+ * The picture split in depth for one beat's moving parts (no ghosts, nothing painted over what sits in front):
+ *   back   = everything except the moving regions (their old outlines removed)
+ *   fronts = the still regions drawn later than a moving group (with their outlines), cropped, drawn above that group
+ * groups: arrays of region ids, one per actor. Returns { back, fronts: [{ day, night, x, y, w, h, after }], order } or null.
+ */
+export async function buildBeatLayers(page, fills, defs, groups, picture) {
+  if (!picture || !Array.isArray(groups) || !groups.length) return null;
+  const px = picture.size, unit = px / 600;
+  const ids = parsePage(page).ids;
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const moving = new Set(groups.flat());
+  const art = await artLayer(page, fills, defs, px, { skip: moving, maskOut: [...moving] });
+  if (!art) return null;
+  const backDay = compose(picture.bgLayer, art);
+  const back = { day: backDay, night: nightVersion(backDay) };
+  const order = groups.map((g, i) => ({ i, k: Math.min(...g.map((id) => index.get(id) ?? 1e9)) })).sort((a, b) => a.k - b.k);
+  const fronts = [];
+  for (let j = 0; j < order.length; j++) {
+    const lo = order[j].k, hi = j + 1 < order.length ? order[j + 1].k : Infinity;
+    const front = ids.filter((id, n) => n > lo && n < hi && !moving.has(id) && id !== 'bg');
+    if (!front.length) continue;
+    const shapes = plainShapes(page, front);
+    const box = measure(shapes);
+    if (!box) continue;
+    const pad = 6;
+    const x = Math.max(-10, Math.floor(box.x - pad)), y = Math.max(-10, Math.floor(box.y - pad));
+    const w = Math.min(610, Math.ceil(box.x + box.w + pad)) - x, h = Math.min(610, Math.ceil(box.y + box.h + pad)) - y;
+    if (w <= 0 || h <= 0) continue;
+    const W = Math.ceil(w * unit), H = Math.ceil(h * unit);
+    const svg = `${head(`${x} ${y} ${w} ${h}`, W, H)}${defsOf(defs)}` +
+      `<defs><mask id="st-fm" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}">` +
+      `<g fill="#fff" stroke="#fff" stroke-width="5.5" stroke-linejoin="round">${shapes}</g></mask></defs>` +
+      `<g mask="url(#st-fm)"><g>${paintedRegions(page, fills, { skip: new Set(['bg', ...moving]) })}</g><g fill="none">${page.lines || ''}</g></g></svg>`;
+    const c = await rasterTo(svg, W, H);
+    if (!c) continue;
+    const g = c.getContext('2d');
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(artEdge(px), -x * unit, -y * unit);
+    fronts.push({ day: c, night: nightVersion(c), x, y, w, h, after: order[j].i });
+  }
+  return { back, fronts, order: order.map((o) => o.i) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -235,11 +360,14 @@ export async function buildActor(page, fills, defs, ids, unit = 2.2) {
   const eff = effectiveFills(page, fills);
   const ser = new XMLSerializer();
   let shapes = '', plain = '';
-  for (const id of ids) {
+  // in the page's own drawing order, each part filled AND outlined, so a part covers the outlines of the parts behind it
+  const want = new Set(ids);
+  for (const id of parsePage(page).ids.filter((r) => want.has(r))) {
     for (const el of regionEls.get(id) || []) {
       const c = el.cloneNode(true);
       c.setAttribute('fill', eff[id]);
       c.removeAttribute('fill-opacity');
+      c.setAttribute('stroke', INK); c.setAttribute('stroke-width', '4.6'); c.setAttribute('stroke-linejoin', 'round');
       shapes += ser.serializeToString(c);
       const p = el.cloneNode(true);
       p.removeAttribute('fill');
@@ -254,12 +382,10 @@ export async function buildActor(page, fills, defs, ids, unit = 2.2) {
   const x = Math.floor(box.x - pad), y = Math.floor(box.y - pad);
   const w = Math.ceil(box.w + pad * 2), h = Math.ceil(box.h + pad * 2);
   const W = Math.ceil(w * unit), H = Math.ceil(h * unit);
-  const outline = plain.replace(/<(path|circle|ellipse|rect|polygon)\s/g, '<$1 fill="none" ');
   const svg = `<svg xmlns="${SVG_NS}" viewBox="${x} ${y} ${w} ${h}" width="${W}" height="${H}">${defsOf(defs)}` +
     `<defs><clipPath id="st-actor-clip">${plain}</clipPath></defs>` +
     `<g>${shapes}</g>` +
-    `<g fill="none" clip-path="url(#st-actor-clip)">${page.lines || ''}</g>` +
-    `<g stroke="${INK}" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.92">${outline}</g></svg>`;
+    `<g fill="none" clip-path="url(#st-actor-clip)">${page.lines || ''}</g></svg>`;
   const img = await svgToImage(svg);
   if (!img) return null;
   const day = makeCanvas(W, H);

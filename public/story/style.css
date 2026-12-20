@@ -84,6 +84,10 @@ body[data-screen="movie"] .night { display: none; }
 }
 .home-space { flex: none; width: var(--btn); height: var(--btn); }
 
+@media (max-width: 380px) {
+  :root { --gap: 4px; --pad: 6px; }
+}
+
 /* toggles */
 #btn-read .i-off, #btn-sound .i-off { display: none; }
 #btn-read[aria-pressed="false"] .i-on { display: none; }
@@ -143,15 +147,31 @@ body[data-screen="movie"] .night { display: none; }
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(180deg, rgba(40, 30, 90, 0) 40%, rgba(30, 20, 70, .35) 100%);
 }
-.card-pic > .badge {
-  position: absolute; z-index: 1; right: 6px; top: 6px; width: 28%; height: auto; pointer-events: none;
+.card > .badge {
+  position: absolute; z-index: 1; right: -8px; top: -10px; width: 22%; height: auto; pointer-events: none;
   filter: drop-shadow(0 0 8px rgba(255, 217, 138, .7));
 }
 .card-name { font-size: clamp(13px, 1.9vmin, 17px); font-weight: 700; color: rgba(255, 244, 220, .78); line-height: 1.2; }
 .movie-card .card-pic { aspect-ratio: 16 / 9; background: #120d2c; }
 .movie-card .card-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.movies-grid .empty { grid-column: 1 / -1; display: grid; place-items: center; padding: 6vmin 0; opacity: .85; }
-.movies-grid .empty svg { width: clamp(120px, 26vmin, 220px); height: auto; }
+.movies-grid .empty { grid-column: 1 / -1; display: grid; place-items: center; gap: 3vmin; padding: 5vmin 0; }
+.movies-grid .empty > svg { opacity: .85; }
+.movies-grid .empty-make { grid-column: 1 / -1; display: grid; place-items: center; }
+.movies-grid .empty > svg { width: clamp(120px, 26vmin, 220px); height: auto; }
+
+/* "make a movie" from My Movies: the stories glow softly until one is picked (it then records) */
+body.arm-record .story-card .card-pic { box-shadow: 0 0 0 4px rgba(255, 111, 143, .55), 0 0 30px rgba(255, 150, 170, .45), 0 12px 24px rgba(0, 0, 0, .35); }
+
+.delete-btn .i-sure { display: none; }
+.delete-btn.armed .i-sure { display: inline; }
+.delete-btn.armed .i-bin { display: none; }
+
+.toast {
+  position: fixed; z-index: 40; left: 50%; top: max(var(--pad), env(safe-area-inset-top)); transform: translateX(-50%);
+  width: clamp(110px, 18vmin, 160px); padding: 10px 14px 6px; border-radius: 28px;
+  background: rgba(30, 22, 70, .85); box-shadow: 0 0 30px rgba(10, 6, 30, .6); pointer-events: none;
+}
+.toast svg { display: block; width: 100%; height: auto; }
 
 /* ------------------------------------------------------------------ player */
 .screen-player, .screen-movie {
@@ -199,9 +219,9 @@ body.calm .screen-player .ctl, body.calm #btn-home { opacity: .4; }
   line-height: 1.35; font-weight: 700; text-align: center;
   color: rgba(255, 244, 220, .8);
   min-height: 1em;
-  transition: opacity .6s ease;
+  text-wrap: balance;
 }
-.caption:empty { opacity: 0; }
+.caption:empty { visibility: hidden; }
 .caption .w { transition: color .25s ease, text-shadow .25s ease; }
 .caption .w.said { color: rgba(255, 244, 220, .95); }
 .caption .w.now { color: var(--gold); text-shadow: 0 0 14px rgba(255, 210, 140, .6); }
@@ -211,7 +231,11 @@ body.calm .screen-player .ctl, body.calm #btn-home { opacity: .4; }
   .screen-player, .screen-movie { grid-template-rows: 1fr; grid-template-areas: "all"; }
   .stage, .controls, .caption, .playbar { grid-area: all; }
   .controls { align-self: start; }
-  .playbar { align-self: start; justify-self: center; padding: max(var(--pad), env(safe-area-inset-top)) 0 0; pointer-events: none; }
+  /* play/pause sits in the top row next to "back" (in a corner, never over the middle of the film) */
+  .playbar {
+    align-self: start; justify-self: start; pointer-events: none;
+    padding: max(var(--pad), env(safe-area-inset-top)) 0 0 calc(max(var(--pad), env(safe-area-inset-left)) + 2 * (var(--btn) + var(--gap)));
+  }
   .playbar > * { pointer-events: auto; }
   .playbar .play-btn { --btn: clamp(64px, 9vmin, 84px); }
   .caption {
@@ -222,6 +246,14 @@ body.calm .screen-player .ctl, body.calm #btn-home { opacity: .4; }
   .screen-movie .controls { align-self: end; }
 }
 
+/* portrait phones and tablets: buttons on top, then film, words and play button together in the middle */
+@media (max-aspect-ratio: 1 / 1) {
+  .screen-player { grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr); grid-template-areas: "controls" "." "stage" "caption" "playbar" "."; }
+  .screen-player .stage { container-type: inline-size; }
+  .screen-player .frame { width: 100cqw; }
+  .screen-player .caption { min-height: calc(3 * 1.35em + 1.05em); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: .28em; }
+}
+
 .big-play {
   position: absolute; inset: 0; margin: auto; width: clamp(96px, 22%, 170px); height: auto; aspect-ratio: 1;
   padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
@@ -230,7 +262,8 @@ body.calm .screen-player .ctl, body.calm #btn-home { opacity: .4; }
 .big-play svg { width: 100%; height: 100%; animation: breathe 3.6s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 .end-panel {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(20px, 6vmin, 60px);
+  position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: clamp(20px, 6vmin, 60px);
+  padding-bottom: 9%;
   background: radial-gradient(circle at 50% 50%, rgba(30, 20, 70, .1), rgba(8, 6, 24, .55));
   animation: fadein 1.4s ease both;
 }
