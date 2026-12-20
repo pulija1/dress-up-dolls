@@ -8,6 +8,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Dress-Up">
   <meta name="theme-color" content="#ffd3ea">
+  <script>/* home-screen app: icon, manifest and offline cache live one folder up, in the games site */
+    if (/\/(dress-up|color-me|story)\/(?:index\.html)?$/.test(location.pathname)) {
+      for (const [rel, href] of [['manifest', '../manifest.webmanifest'], ['apple-touch-icon', '../icons/icon-180.png']]) {
+        const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l);
+      }
+      if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname))
+        addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));
+    }</script>
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="A gentle dress-up game for little ones: tap or drag clothes onto the doll.">
   <title>Dress-Up Dolls</title>

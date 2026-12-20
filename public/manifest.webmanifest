@@ -1,0 +1,16 @@
+{
+  "name": "Pulijala Games",
+  "short_name": "Pulijala",
+  "description": "Dress-Up, Color Me and Story Time: picture-only games for little ones.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe3f2",
+  "theme_color": "#ffe3f2",
+  "icons": [
+    { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

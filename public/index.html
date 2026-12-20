@@ -8,6 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Pulijala Games">
   <meta name="theme-color" content="#ffe3f2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <script>/* offline + home-screen app; not on local test servers */ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Pulijala Games: gentle, picture-only games for little ones. Dress up a doll, colour in a picture, or watch a bedtime story.">
   <title>Pulijala Games</title>
