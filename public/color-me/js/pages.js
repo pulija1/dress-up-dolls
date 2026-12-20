@@ -57,16 +57,23 @@ const flake = (id, cx, cy, R, c) => [
   poly(id, starPts(cx, cy, R, R * 0.52, 6), c),
   det(`M${n(cx)} ${n(cy - R * 0.55)}L${n(cx)} ${n(cy + R * 0.55)}M${n(cx - R * 0.48)} ${n(cy - R * 0.28)}L${n(cx + R * 0.48)} ${n(cy + R * 0.28)}M${n(cx - R * 0.48)} ${n(cy + R * 0.28)}L${n(cx + R * 0.48)} ${n(cy - R * 0.28)}`, 3.5),
 ];
-// simple flower: petals around a round middle
-const flower = (id, cx, cy, r, petal, mid, k = 5, rot = 0) => {
-  const out = [];
-  for (let i = 0; i < k; i++) {
-    const a = (rot - 90 + i * 360 / k) * Math.PI / 180;
-    out.push(circ(`${id}-petal${i + 1}`, n(cx + Math.cos(a) * r * 0.72), n(cy + Math.sin(a) * r * 0.72), n(r * 0.56), petal));
+// a flower in two chunky parts: one scalloped petal ring (one region) and a round middle
+const flower = (id, cx, cy, R, petal, mid, k = 5, rot = 0) => {
+  const d = R * 0.56, pr = R * 0.46, phi = Math.PI / k;
+  const t = d * Math.cos(phi) + Math.sqrt(pr * pr - (d * Math.sin(phi)) ** 2);
+  const large = d > t * Math.cos(phi) ? 1 : 0;
+  let s = '';
+  for (let i = 0; i <= k; i++) {
+    const a = (rot - 90) * Math.PI / 180 + (2 * i - 1) * phi;
+    const x = cx + t * Math.cos(a), y = cy + t * Math.sin(a);
+    s += i === 0 ? `M${n(x)} ${n(y)}` : `A${n(pr)} ${n(pr)} 0 ${large} 1 ${n(x)} ${n(y)}`;
   }
-  out.push(circ(`${id}-mid`, cx, cy, n(r * 0.44), mid));
-  return out;
+  return [path(`${id}-petals`, s + 'Z', petal), circ(`${id}-mid`, cx, cy, n(R * 0.36), mid)];
 };
+// a chubby five-point star (fat arms, so a finger fits inside)
+const fstar = (id, cx, cy, R, c, rot = -90) => poly(id, starPts(cx, cy, R, R * 0.56, 5, rot), c);
+// a rounded bow lobe pointing away from the knot at (x, y); dir -1 = left, 1 = right
+const lobe = (id, x, y, dir, w, h, c) => path(id, `M${x} ${y}C${x + dir * w * 0.45} ${y - h * 0.75} ${x + dir * w * 1.05} ${y - h * 0.6} ${x + dir * w} ${y}C${x + dir * w * 1.05} ${y + h * 0.6} ${x + dir * w * 0.45} ${y + h * 0.75} ${x} ${y}Z`, c);
 const sparkle = (x, y, r) => det(`M${x} ${y - r}L${x} ${y + r}M${x - r} ${y}L${x + r} ${y}`, 4);
 // move + scale a group of items drawn in their own little coordinate space
 const place = (items, x, y, s = 1, flip = false) => items.map((it) => ({ ...it, tf: { x, y, s, flip } }));
@@ -263,95 +270,84 @@ function makePage(id, name, list) {
 
 const bg = (c) => ({ ...box('bg', 0, 0, 600, 600, c), noLine: true });
 
+
 /* ============================== our doll, as a colouring figure ============================== */
-// Drawn around the head centre (0, 0), head radius 40; feet at y ≈ 310. Use place() to position.
+// Drawn around the head centre (0, 0), head radius 44; feet at y ≈ 320. Use place() to position.
+// Chunky on purpose: every part is wide enough for a small finger. The face carries the fringe
+// line, so the hair is one single part (no separate bangs).
 
 const SKIN = '#ffe2cf';
+const FACE_D = 'M-41.7 -14Q-27.8 4 -13.9 -14Q0 4 13.9 -14Q27.8 4 41.7 -14A44 44 0 1 1 -41.7 -14Z';
 const FACE = [
-  det('M-14 1.5L-14 9.5M14 1.5L14 9.5', 9),                       // big friendly eyes
-  det('M-21 0L-25 -4M21 0L25 -4', 3.5),                             // lashes
-  det('M-10 19Q0 28 10 19'),                                        // smile
+  det('M-16 4L-16 13M16 4L16 13', 9),                               // big friendly eyes
+  det('M-23 2L-27 -2M23 2L27 -2', 3.5),                             // lashes
+  det('M-11 24Q0 33 11 24'),                                        // smile
 ];
+const HAIR = {
+  long: 'M0 -68C-64 -68 -82 -24 -76 20C-72 60 -86 100 -76 136C-68 160 -42 158 -36 132L36 132C42 158 68 160 76 136C86 100 72 60 76 20C82 -24 64 -68 0 -68Z',
+  bob: 'M0 -68C-64 -68 -78 -22 -74 16C-72 42 -64 56 -48 56L48 56C64 56 72 42 74 16C78 -22 64 -68 0 -68Z',
+  wavy: 'M0 -68C-66 -68 -84 -22 -78 22C-74 52 -92 72 -82 100C-74 122 -50 120 -44 104L44 104C50 120 74 122 82 100C92 72 74 52 78 22C84 -22 66 -68 0 -68Z',
+};
+const SKIRT = {
+  a: 'M-32 112L32 112L88 228Q0 252 -88 228Z',
+  ball: 'M-32 112L32 112C54 150 126 186 138 256Q0 286 -138 256C-126 186 -54 150 -32 112Z',
+  skate: 'M-32 112L32 112L90 182Q60 202 30 188Q0 206 -30 188Q-60 202 -90 182Z',
+  petal: 'M-32 112L32 112L86 198Q64 224 42 204Q20 230 0 208Q-20 230 -42 204Q-64 224 -86 198Z',
+  tutu: 'M-32 112L32 112L118 148Q100 178 72 162Q48 188 22 168Q0 192 -22 168Q-48 188 -72 162Q-100 178 -118 148Z',
+};
 
 function girl(p, o) {
-  const C = o.colors;
+  const C = o.colors, skin = o.skin || SKIN;
+  const handL = o.handL || [-50, 152], handR = o.handR || [50, 152];
   const out = [];
-  const arm = (side, hand) => {
-    const sx = side * 34, sy = 52;
-    out.push(path(`${p}arm-${side < 0 ? 'l' : 'r'}`, capD(sx, sy, hand[0], hand[1], 13), o.skin || SKIN));
-  };
   if (o.wings) out.push(...o.wings);
-  if (o.cape) out.push(path(`${p}cape`, 'M-34 40C-84 110 -108 230 -122 318Q0 342 122 318C108 230 84 110 34 40Z', C.cape));
-  // hair behind the head
-  const hairBack = {
-    long: 'M0 -53C-58 -53 -68 -10 -62 30C-58 62 -72 94 -60 122C-52 138 -30 134 -26 110L26 110C30 134 52 138 60 122C72 94 58 62 62 30C68 -10 58 -53 0 -53Z',
-    bob: 'M0 -52C-56 -52 -64 -14 -60 18C-58 36 -52 50 -38 50L38 50C52 50 58 36 60 18C64 -14 56 -52 0 -52Z',
-    wavy: 'M0 -53C-60 -53 -70 -12 -64 24C-60 48 -78 62 -70 86C-64 104 -46 104 -40 92L40 92C46 104 64 104 70 86C78 62 60 48 64 24C70 -12 60 -53 0 -53Z',
-  }[o.hair || 'long'];
-  if (o.buns) out.push(circ(`${p}bun-l`, -42, -42, 25, C.hair), circ(`${p}bun-r`, 42, -42, 25, C.hair));
-  if (o.tails) {
-    out.push(ell(`${p}tail-l`, -62, 26, 18, 34, C.hair, 20), ell(`${p}tail-r`, 62, 26, 18, 34, C.hair, -20));
-  }
-  out.push(path(`${p}hair`, hairBack, C.hair));
+  if (o.cape) out.push(path(`${p}cape`, 'M-40 44C-90 120 -116 220 -128 292Q0 318 128 292C116 220 90 120 40 44Z', C.cape));
+  if (o.buns) out.push(circ(`${p}bun-l`, -54, -60, 32, C.hair), circ(`${p}bun-r`, 54, -60, 32, C.hair));
+  if (o.tails) out.push(ell(`${p}tail-l`, -78, 24, 26, 44, C.hair, 20), ell(`${p}tail-r`, 78, 24, 26, 44, C.hair, -20));
+  out.push(path(`${p}hair`, HAIR[o.hair || 'long'], C.hair));
   if (o.tail) {
     // mermaid tail instead of legs and skirt
-    out.push(path(`${p}tail`, 'M-26 98L26 98C40 140 44 186 80 214C98 228 118 226 130 220L136 248C104 262 56 256 22 232C-16 206 -34 150 -26 98Z', C.skirt));
-    out.push(path(`${p}fin`, 'M128 222C140 190 178 184 196 194C182 210 176 224 180 246C168 262 150 262 134 250Z', C.fin));
-    out.push(path(`${p}scales`, 'M-28 118L28 118L34 140L-30 140Z', C.belt));
+    out.push(path(`${p}tail`, 'M-32 112L32 112C48 160 54 204 94 234C114 248 136 244 150 236L156 272C120 288 62 280 22 252C-20 222 -42 164 -32 112Z', C.skirt));
+    out.push(path(`${p}fin`, 'M146 238C160 200 204 192 228 204C210 224 204 242 208 270C194 292 170 292 150 276Z', C.fin));
   } else if (o.legs !== false) {
-    for (const side of [-1, 1]) {
-      const s = side < 0 ? 'l' : 'r';
-      out.push(path(`${p}leg-${s}`, capD(side * 16, 150, side * 18, 290, 13), o.skin || SKIN));
-    }
-    for (const side of [-1, 1]) {
-      const s = side < 0 ? 'l' : 'r';
-      if (o.skates) {
-        out.push(path(`${p}boot-${s}`, `M${side * 2} 264L${side * 34} 264L${side * 36} 300L${side * -2} 300Z`, C.shoes));
-      } else out.push(ell(`${p}shoe-${s}`, side * 23, 298, 20, 15, C.shoes));
-    }
-    if (o.skates) out.push(det('M-36 312L4 312M-4 312L36 312M-16 300L-16 312M-18 300L-18 312M16 300L16 312', 4));
+    const ly = o.skates ? 280 : 292;
+    out.push(path(`${p}legs`, capD(-16, 170, -16, ly, 17) + capD(16, 170, 16, ly, 17), skin));
   }
-  // skirt
-  const skirts = {
-    a: 'M-24 98L24 98L72 204Q0 224 -72 204Z',
-    ball: 'M-24 98L24 98C44 132 112 168 124 236Q0 262 -124 236C-112 168 -44 132 -24 98Z',
-    skate: 'M-24 98L24 98L74 164Q50 178 26 168Q0 182 -26 168Q-50 178 -74 164Z',
-    petal: 'M-24 98L24 98L70 176Q52 196 34 180Q18 202 0 184Q-18 202 -34 180Q-52 196 -70 176Z',
-  };
-  if (!o.tail) out.push(path(`${p}skirt`, skirts[o.skirt || 'a'], C.skirt));
-  if (o.hem) out.push(path(`${p}hem`, o.hem, C.hem));
-  // bodice: its top edge follows the chin exactly, so face and bodice tile
-  out.push(path(`${p}top`, 'M-26.5 30A40 40 0 0 0 26.5 30Q40 34 44 46L24 98L-24 98L-44 46Q-40 34 -26.5 30Z', C.top));
-  if (o.belt !== false && !o.tail) out.push(path(`${p}belt`, 'M-29 82L29 82L27 110L-27 110Z', C.belt));
-  // arms and puffy sleeves
-  arm(-1, o.handL || [-58, 134]);
-  arm(1, o.handR || [58, 134]);
-  if (o.mittens) out.push(circ(`${p}mitt-l`, ...(o.handL || [-58, 134]), 17, C.mitt), circ(`${p}mitt-r`, ...(o.handR || [58, 134]), 17, C.mitt));
-  out.push(circ(`${p}sleeve-l`, -40, 50, 19, C.sleeve || C.top), circ(`${p}sleeve-r`, 40, 50, 19, C.sleeve || C.top));
+  if (!o.tail) {
+    const y = o.shoeY || 300;
+    for (const side of [-1, 1]) {
+      const s = side < 0 ? 'l' : 'r';
+      if (o.skates) out.push(path(`${p}boot-${s}`, `M${side * -4} 262L${side * 40} 262L${side * 42} 304L${side * -6} 304Z`, C.shoes));
+      else out.push(ell(`${p}shoe-${s}`, side * 20, y, 24, 19, C.shoes));
+    }
+    if (o.skates) out.push(det('M-50 318L-4 318M4 318L50 318', 4.5));
+    out.push(path(`${p}skirt`, SKIRT[o.skirt || 'a'], C.skirt));
+    if (o.hem) out.push(path(`${p}hem`, o.hem, C.hem));
+  }
+  // arms behind the shoulders, then the top (its neckline follows the chin, so face and top tile)
+  out.push(path(`${p}arm-l`, capD(-50, 64, handL[0], handL[1], 18), skin));
+  out.push(path(`${p}arm-r`, capD(50, 64, handR[0], handR[1], 18), skin));
+  if (o.mittens) out.push(circ(`${p}mitt-l`, handL[0], handL[1], 21, C.mitt), circ(`${p}mitt-r`, handR[0], handR[1], 21, C.mitt));
+  out.push(path(`${p}top`, 'M-30.2 32A44 44 0 0 0 30.2 32C46 30 66 38 66 58C66 76 52 82 40 76L32 112L-32 112L-40 76C-52 82 -66 76 -66 58C-66 38 -46 30 -30.2 32Z', C.top));
+  if (o.tail) out.push(path(`${p}scales`, 'M-34 106L34 106L39 146L-37 146Z', C.belt));
+  else if (o.belt !== false) out.push(path(`${p}belt`, 'M-35 98L35 98L34 132L-34 132Z', C.belt));
   if (o.scarf) {
-    out.push(path(`${p}scarf`, 'M-34 28Q0 52 34 28L40 50Q0 78 -40 50Z', C.scarf));
-    out.push(path(`${p}scarf-end`, 'M10 52L34 50L40 100L16 104Z', C.scarf2));
+    out.push(path(`${p}scarf-end`, 'M30 28L96 4L108 46L40 62Z', C.scarf2 || C.scarf));
+    out.push(path(`${p}scarf`, 'M-44 18Q0 46 44 18L52 56Q0 90 -52 56Z', C.scarf));
   }
-  // head
-  out.push(circ(`${p}face`, 0, 0, 40, o.skin || SKIN));
-  out.push(...FACE);
-  const bangs = {
-    straight: 'M-44 -2C-48 -38 -26 -50 0 -50C26 -50 48 -38 44 -2Q34 -16 22 -10Q12 -24 0 -12Q-12 -24 -22 -10Q-34 -16 -44 -2Z',
-    swept: 'M-44 0C-48 -38 -26 -50 2 -50C30 -50 48 -36 44 -6C36 -16 24 -22 12 -30C0 -16 -20 -10 -44 0Z',
-  }[o.bangs || 'straight'];
-  if (!o.hat) out.push(path(`${p}bangs`, bangs, C.hair));
+  out.push(path(`${p}face`, FACE_D, skin), ...FACE);
   if (o.hat) {
-    out.push(path(`${p}hat`, 'M-44 -12C-46 -62 46 -62 44 -12Z', C.hat));
-    out.push(box(`${p}hat-band`, -48, -22, 96, 22, C.hatBand, 11));
-    out.push(circ(`${p}pompom`, 0, -60, 16, C.hatBand));
+    out.push(path(`${p}hat`, 'M-52 -14C-54 -98 54 -98 52 -14Z', C.hat));
+    out.push(box(`${p}hat-band`, -54, -34, 108, 34, C.hatBand, 17));
+    out.push(circ(`${p}pompom`, 0, -92, 22, C.hatBand));
   }
   if (o.crown) {
-    out.push(poly(`${p}crown`, [[-28, -34], [-32, -80], [-14, -60], [0, -88], [14, -60], [32, -80], [28, -34]], C.crown));
-    out.push(circ(`${p}gem`, 0, -52, 14, C.gem));
+    out.push(poly(`${p}crown`, [[-36, -46], [-44, -104], [-18, -80], [0, -112], [18, -80], [44, -104], [36, -46]], C.crown));
+    if (C.gem) out.push(circ(`${p}gem`, 0, -50, 16, C.gem));
   }
   if (o.bow) {
-    out.push(path(`${p}bow-l`, 'M-30 -46L-68 -74L-70 -18Z', C.bow), path(`${p}bow-r`, 'M-30 -46L8 -74L10 -18Z', C.bow));
-    out.push(circ(`${p}bow-knot`, -30, -46, 14, C.gem || C.bow));
+    out.push(lobe(`${p}bow-l`, -36, -58, -1, 52, 64, C.bow), lobe(`${p}bow-r`, -36, -58, 1, 52, 64, C.bow));
+    out.push(circ(`${p}bow-knot`, -36, -58, 17, C.knot || C.bow));
   }
   if (o.extra) out.push(...o.extra);
   return place(out, o.x, o.y, o.s, o.flip);
@@ -364,88 +360,81 @@ const pages = [];
 // 1. Our doll in a big ball gown
 pages.push(makePage('page-ball-gown', 'Ball Gown', [
   bg('#fde7f3'),
-  path('floor', 'M-10 520Q300 470 610 520L610 610L-10 610Z', '#e9d5ff'),
-  ...[[80, 100, '#ffd6e8'], [520, 100, '#ffd6e8'], [80, 330, '#fff0b3'], [520, 330, '#fff0b3']].map(([x, y, c], i) => path(`heart-${i + 1}`, heartD(x, y, 26), c)),
-  poly('star-1', starPts(80, 210, 32, 14), '#fff3a6'),
-  poly('star-2', starPts(520, 210, 32, 14), '#fff3a6'),
+  path('floor', 'M-10 520Q300 482 610 520L610 610L-10 610Z', '#e9d5ff'),
+  path('heart-1', heartD(78, 96, 48), '#ffd6e8'), path('heart-2', heartD(522, 96, 48), '#ffd6e8'),
+  fstar('star-1', 76, 300, 52, '#fff3a6'), fstar('star-2', 524, 300, 52, '#fff3a6'),
+  ...flower('flower-l', 74, 540, 60, '#ffb3d9', '#ffe066'),
+  ...flower('flower-r', 526, 540, 60, '#c4b5fd', '#ffe066'),
   ...girl('', {
-    x: 300, y: 138, s: 1.38, skirt: 'ball', crown: true, hair: 'long', belt: false,
-    handL: [-62, 128], handR: [62, 128],
-    hem: 'M-116 204Q0 232 116 204L124 236Q0 262 -124 236Z',
-    colors: { hair: '#f9d66b', skirt: '#ffb3d9', hem: '#d9b8ff', top: '#ff8cc6', belt: '#c69cff', shoes: '#ff8cc6', crown: '#ffd84a', gem: '#7fd3ff' },
+    x: 300, y: 166, s: 1.3, skirt: 'ball', crown: true, hair: 'long', belt: false, legs: false, shoeY: 304,
+    handL: [-54, 150], handR: [54, 150],
+    hem: 'M-122 210Q0 240 122 210L138 256Q0 286 -138 256Z',
+    colors: { hair: '#f9d66b', skirt: '#ffb3d9', hem: '#d9b8ff', top: '#ff8cc6', shoes: '#ff8cc6', crown: '#ffd84a', gem: '#7fd3ff' },
     extra: [
-      ...flower('rose-l', -70, 178, 32, '#ff7fae', '#ffe066'),
-      ...flower('rose-r', 70, 178, 32, '#ff7fae', '#ffe066'),
-      path('bow-l', 'M0 96L-30 80L-30 112Z', '#a78bfa'), path('bow-r', 'M0 96L30 80L30 112Z', '#a78bfa'),
-      circ('bow-knot', 0, 96, 14, '#c4b5fd'),
+      lobe('bow-l', 0, 112, -1, 56, 62, '#a78bfa'), lobe('bow-r', 0, 112, 1, 56, 62, '#a78bfa'),
+      circ('bow-knot', 0, 112, 17, '#c4b5fd'),
     ],
   }),
-  sparkle(170, 60, 12), sparkle(430, 60, 12), sparkle(40, 440, 10), sparkle(560, 440, 10),
+  sparkle(170, 60, 12), sparkle(430, 60, 12), sparkle(150, 420, 10), sparkle(450, 420, 10),
 ]));
 
 // 2. Ice castle with towers and snowflakes
+const banner = (id, x, y, c) => poly(id, [[x, y], [x, y - 58], [x + 66, y - 46], [x + 48, y - 26], [x + 66, y - 6]], c);
 pages.push(makePage('page-ice-castle', 'Ice Castle', [
   bg('#dff3ff'),
   path('hill', 'M-10 500Q150 452 300 470Q450 488 610 448L610 610L-10 610Z', '#f4fbff'),
-  // side towers
-  box('tower-l', 110, 250, 84, 250, '#bfe4ff'), box('tower-r', 406, 250, 84, 250, '#bfe4ff'),
-  poly('roof-l', [[96, 254], [152, 132], [208, 254]], '#a78bfa'), poly('roof-r', [[392, 254], [448, 132], [504, 254]], '#a78bfa'),
-  poly('flag-l', [[152, 134], [152, 92], [192, 106]], '#ff9cc8'), poly('flag-r', [[448, 134], [448, 92], [488, 106]], '#ff9cc8'),
-  // main wall with battlements
-  path('wall', 'M180 300L180 274L214 274L214 300L246 300L246 274L354 274L354 300L386 300L386 274L420 274L420 300L420 500L180 500Z', '#d7efff'),
-  // middle tower
-  box('tower-m', 246, 190, 108, 160, '#9fd6ff'),
-  poly('roof-m', [[230, 196], [300, 60], [370, 196]], '#c4a7ff'),
-  poly('flag-m', [[300, 62], [300, 22], [342, 36]], '#ffd166'),
-  circ('window-m', 300, 250, 28, '#fff3a6'),
-  path('door', 'M262 500L262 430A38 38 0 0 1 338 430L338 500Z', '#b39dff'),
-  path('window-l', 'M134 380L134 330A18 18 0 0 1 170 330L170 380Z', '#fff3a6'),
-  path('window-r', 'M430 380L430 330A18 18 0 0 1 466 330L466 380Z', '#fff3a6'),
-  path('window-1', 'M200 420L200 380A16 16 0 0 1 232 380L232 420Z', '#fff3a6'),
-  path('window-2', 'M368 420L368 380A16 16 0 0 1 400 380L400 420Z', '#fff3a6'),
-  path('steps', 'M246 500L354 500L366 530L234 530Z', '#e0f2ff'),
-  path('snow-l', 'M-10 560Q60 520 140 548Q190 566 220 600L-10 610Z', '#ffffff'),
-  path('snow-r', 'M610 560Q540 516 450 550Q400 570 380 610L610 610Z', '#ffffff'),
-  ...flake('flake-1', 60, 70, 30, '#ffffff'), ...flake('flake-2', 540, 64, 30, '#ffffff'),
-  ...flake('flake-3', 52, 300, 26, '#e9d5ff'), ...flake('flake-4', 548, 300, 26, '#e9d5ff'),
-  ...flake('flake-5', 214, 110, 27, '#ffffff'), ...flake('flake-6', 386, 110, 27, '#ffffff'),
-  det('M262 430L338 430M300 430L300 500', 4),
+  box('tower-l', 108, 250, 88, 250, '#bfe4ff'), box('tower-r', 404, 250, 88, 250, '#bfe4ff'),
+  poly('roof-l', [[92, 256], [152, 128], [212, 256]], '#a78bfa'), poly('roof-r', [[388, 256], [448, 128], [508, 256]], '#a78bfa'),
+  banner('flag-l', 152, 134, '#ff9cc8'), banner('flag-r', 448, 134, '#ff9cc8'),
+  path('wall', 'M180 300L180 268L222 268L222 300L246 300L246 268L354 268L354 300L378 300L378 268L420 268L420 500L180 500Z', '#d7efff'),
+  box('tower-m', 244, 190, 112, 160, '#9fd6ff'),
+  poly('roof-m', [[226, 196], [300, 58], [374, 196]], '#c4a7ff'),
+  banner('flag-m', 300, 64, '#ffd166'),
+  circ('window-m', 300, 256, 32, '#fff3a6'),
+  path('door', 'M260 500L260 432A40 40 0 0 1 340 432L340 500Z', '#b39dff'),
+  path('window-l', 'M130 390L130 334A22 22 0 0 1 174 334L174 390Z', '#fff3a6'),
+  path('window-r', 'M426 390L426 334A22 22 0 0 1 470 334L470 390Z', '#fff3a6'),
+  path('window-1', 'M196 436L196 388A22 22 0 0 1 240 388L240 436Z', '#fff3a6'),
+  path('window-2', 'M360 436L360 388A22 22 0 0 1 404 388L404 436Z', '#fff3a6'),
+  path('steps', 'M244 498L356 498L372 544L228 544Z', '#e0f2ff'),
+  path('snow-l', 'M-10 548Q60 510 140 536Q196 556 220 610L-10 610Z', '#ffffff'),
+  path('snow-r', 'M610 548Q540 506 450 538Q398 560 380 610L610 610Z', '#ffffff'),
+  ...flake('flake-1', 58, 66, 48, '#ffffff'), ...flake('flake-2', 542, 66, 48, '#ffffff'),
+  ...flake('flake-3', 52, 340, 46, '#e9d5ff'), ...flake('flake-4', 548, 340, 46, '#e9d5ff'),
 ]));
 
 // 3. Princess with a crown and a long cape, waving
 pages.push(makePage('page-princess-cape', 'Waving Princess', [
   bg('#fff4d6'),
-  path('hill', 'M-10 500Q300 440 610 500L610 610L-10 610Z', '#c8f0c0'),
-  ...flower('flower-l', 90, 520, 34, '#ffb3d9', '#ffe066'),
-  ...flower('flower-r', 510, 520, 34, '#c4b5fd', '#ffe066'),
-  path('heart-1', heartD(470, 120, 30), '#ffb3c8'),
-  path('heart-2', heartD(120, 230, 24), '#ffd6e8'),
-  poly('star-1', starPts(120, 100, 36, 16), '#ffe36e'),
-  poly('star-2', starPts(486, 280, 30, 13), '#ffe36e'),
+  path('hill', 'M-10 500Q300 420 610 500L610 610L-10 610Z', '#c8f0c0'),
+  ...flower('flower-l', 76, 550, 60, '#ffb3d9', '#ffe066'),
+  ...flower('flower-r', 524, 550, 60, '#c4b5fd', '#ffe066'),
+  path('heart-1', heartD(500, 112, 50), '#ffb3c8'),
+  fstar('star-1', 96, 110, 56, '#ffe36e'),
   ...girl('', {
-    x: 300, y: 150, s: 1.22, skirt: 'a', crown: true, cape: true, hair: 'wavy', bangs: 'swept',
-    handR: [78, -22], handL: [-62, 130],
-    hem: 'M-60 176Q0 194 60 176L72 204Q0 224 -72 204Z',
-    colors: { hair: '#8b5a3c', cape: '#9b7bff', skirt: '#ff9ec7', hem: '#fff1a8', top: '#ffc2e0', belt: '#ffd84a', shoes: '#b794f6', crown: '#ffd84a', gem: '#ff6fa8', sleeve: '#ffd84a' },
+    x: 300, y: 176, s: 1.28, skirt: 'a', crown: true, cape: true, hair: 'wavy',
+    handR: [86, -26], handL: [-50, 152],
+    hem: 'M-74 190Q0 210 74 190L88 228Q0 252 -88 228Z',
+    colors: { hair: '#8b5a3c', cape: '#9b7bff', skirt: '#ff9ec7', hem: '#fff1a8', top: '#ffc2e0', belt: '#ffd84a', shoes: '#b794f6', crown: '#ffd84a' },
   }),
-  sparkle(400, 60, 12), sparkle(540, 400, 12), sparkle(60, 380, 12),
+  sparkle(400, 46, 12), sparkle(548, 260, 12), sparkle(50, 300, 12),
 ]));
 
 // 4. Two best friends holding hands
 pages.push(makePage('page-best-friends', 'Best Friends', [
   bg('#e8f7ff'),
-  path('grass', 'M-10 490Q300 450 610 490L610 610L-10 610Z', '#bdf0c4'),
-  path('sun', 'M560 0A70 70 0 0 1 490 70A70 70 0 0 1 420 0Z', '#ffe36e'),
-  path('cloud-1', cloudD(40, 60, 140, 70), '#ffffff'),
-  path('heart', heartD(300, 120, 34), '#ff9ec7'),
+  path('grass', 'M-10 486Q300 446 610 486L610 610L-10 610Z', '#bdf0c4'),
+  circ('sun', 290, 58, 41, '#ffe36e'),
+  det('M290 4L290 10M236 58L242 58M338 58L344 58M252 20L257 25M328 20L323 25', 4.5),
+  path('heart', heartD(300, 540, 46), '#ff9ec7'),
   ...girl('a-', {
-    x: 180, y: 170, s: 1.05, skirt: 'a', tails: true, hair: 'bob', bow: true,
-    handR: [112, 120], handL: [-58, 134],
-    colors: { hair: '#f2c14e', skirt: '#7fd3ff', top: '#b5e8ff', belt: '#ffffff', shoes: '#ff8cc6', bow: '#ff8cc6', gem: '#ff6fa8' },
+    x: 162, y: 178, s: 1.24, skirt: 'a', tails: true, hair: 'bob', bow: true,
+    handR: [111, 120], handL: [-50, 152],
+    colors: { hair: '#f2c14e', skirt: '#7fd3ff', top: '#b5e8ff', belt: '#ffffff', shoes: '#ff8cc6', bow: '#ff8cc6', knot: '#ff6fa8' },
   }),
   ...girl('b-', {
-    x: 420, y: 170, s: 1.05, skirt: 'petal', buns: true, hair: 'bob', bangs: 'swept',
-    handL: [-112, 120], handR: [58, 134], skin: '#c98d6b',
+    x: 438, y: 178, s: 1.24, skirt: 'petal', buns: true, hair: 'bob',
+    handL: [-111, 120], handR: [50, 152], skin: '#c98d6b',
     colors: { hair: '#3b2a3a', skirt: '#ffb3d9', top: '#ffd6ea', belt: '#c4b5fd', shoes: '#a78bfa' },
   }),
 ]));
@@ -454,35 +443,31 @@ pages.push(makePage('page-best-friends', 'Best Friends', [
 pages.push(makePage('page-unicorn', 'Unicorn', [
   bg('#f3e8ff'),
   path('grass', 'M-10 510Q300 470 610 510L610 610L-10 610Z', '#c8f0c0'),
-  poly('star', starPts(96, 100, 62, 27), '#ffe36e'),
-  path('cloud', cloudD(196, 26, 160, 76), '#ffffff'),
+  fstar('star', 92, 96, 64, '#ffe36e'),
+  path('cloud', cloudD(190, 24, 170, 84), '#ffffff'),
   // tail
-  path('tail-1', 'M150 330C100 320 70 370 80 430C86 470 70 494 56 504C104 512 136 478 132 432C128 396 140 370 160 360Z', '#ffb3d9'),
-  path('tail-2', 'M156 356C124 380 120 430 138 462C148 482 142 500 132 512C170 502 178 466 170 436C164 410 170 388 182 376Z', '#c4b5fd'),
-  // legs (far ones first), body, neck
-  path('leg-3', capD(212, 400, 206, 488, 17), '#f6eefe'), path('leg-4', capD(352, 400, 362, 488, 17), '#f6eefe'),
-  path('leg-1', capD(178, 400, 170, 494, 18), '#ffffff'), path('leg-2', capD(318, 400, 324, 494, 18), '#ffffff'),
-  box('hoof-3', 184, 474, 44, 30, '#ddd6fe', 9), box('hoof-4', 340, 474, 44, 30, '#ddd6fe', 9),
-  box('hoof-1', 147, 482, 46, 30, '#c4b5fd', 9), box('hoof-2', 301, 482, 46, 30, '#c4b5fd', 9),
-  ell('body', 265, 360, 130, 76, '#ffffff'),
+  path('tail-1', 'M162 320C88 300 44 364 54 430C60 474 44 498 28 512C112 530 174 486 172 434C170 400 180 376 196 364Z', '#ffb3d9'),
+  path('tail-2', 'M150 372C112 392 100 440 112 474C120 494 112 508 102 518C152 516 178 482 172 446C168 420 170 400 180 388Z', '#c4b5fd'),
+  // legs (far ones first), hooves, body, neck
+  path('leg-3', capD(220, 396, 222, 480, 26), '#f6eefe'), path('leg-4', capD(364, 396, 372, 480, 24), '#f6eefe'),
+  box('hoof-3', 186, 474, 60, 42, '#ddd6fe', 12), box('hoof-4', 344, 474, 58, 42, '#ddd6fe', 12),
+  path('leg-1', capD(174, 400, 166, 490, 22), '#ffffff'), path('leg-2', capD(316, 400, 322, 490, 22), '#ffffff'),
+  box('hoof-1', 140, 478, 54, 42, '#c4b5fd', 12), box('hoof-2', 296, 478, 54, 42, '#c4b5fd', 12),
+  ell('body', 265, 356, 132, 78, '#ffffff'),
   path('neck', 'M300 336C306 262 330 200 370 166L452 206C424 244 398 296 386 372Z', '#ffffff'),
   // head
-  ell('head', 432, 172, 72, 54, '#ffffff', 22),
-  ell('nose', 488, 206, 38, 32, '#ffe4f1', 22),
-  poly('ear', [[380, 132], [380, 74], [422, 112]], '#ffd6ea'),
-  poly('horn', [[412, 114], [452, 24], [446, 128]], '#ffe36e'),
-  det('M420 96L446 88M428 76L450 70M414 114L446 106', 3.5),
-  // mane locks along the neck
-  ell('mane-1', 372, 132, 34, 28, '#ff9ec7', -20),
-  ell('mane-2', 348, 192, 30, 40, '#a78bfa', 25),
-  ell('mane-3', 326, 256, 28, 40, '#7fd3ff', 18),
-  ell('mane-4', 316, 318, 26, 34, '#ffe36e', 10),
-  det('M422 166Q436 178 452 168M426 172L420 180M438 176L436 184M450 172L454 180', 4),
-  det('M500 204L504 210', 7),
-  det('M200 330Q240 350 280 334', 3.5),
-  ...flower('flower-1', 480, 548, 34, '#ffb3d9', '#ffe066'),
-  ...flower('flower-2', 64, 548, 34, '#7fd3ff', '#ffe066'),
-  sparkle(520, 60, 12), sparkle(560, 300, 12), sparkle(40, 260, 10), sparkle(250, 160, 10),
+  ell('head', 432, 172, 74, 56, '#ffffff', 22),
+  ell('nose', 490, 208, 40, 34, '#ffe4f1', 22),
+  poly('horn', [[400, 124], [456, 14], [462, 138]], '#ffe36e'),
+  ell('mane-1', 374, 128, 40, 32, '#ff9ec7', -20),
+  ell('mane-2', 348, 192, 32, 42, '#a78bfa', 25),
+  ell('mane-3', 326, 256, 30, 42, '#7fd3ff', 18),
+  ell('mane-4', 316, 316, 28, 36, '#ffe36e', 10),
+  det('M424 166Q438 178 454 168M428 172L422 180M440 176L438 184M452 172L456 180', 4),
+  det('M502 206L506 212', 7),
+  det('M200 326Q240 346 280 330', 3.5),
+  ...flower('flower', 528, 540, 60, '#ffb3d9', '#ffe066'),
+  sparkle(520, 60, 12), sparkle(560, 330, 12), sparkle(40, 250, 10), sparkle(250, 160, 10),
 ]));
 
 // 6. Mermaid on a rock with shells and bubbles
@@ -490,88 +475,85 @@ pages.push(makePage('page-mermaid', 'Mermaid', [
   bg('#cdeffd'),
   path('sea', 'M-10 270Q75 250 150 270Q225 290 300 270Q375 250 450 270Q525 290 610 270L610 610L-10 610Z', '#8fd8f5'),
   path('sand', 'M-10 520Q300 484 610 520L610 610L-10 610Z', '#ffe4b5'),
-  path('weed-1', 'M540 524C510 474 560 444 532 394C520 372 540 354 554 354C540 384 580 414 562 454C554 474 570 504 570 524Z', '#7ed6a5'),
-  path('weed-2', 'M30 524C10 484 50 454 30 414C22 396 36 384 48 384C40 414 70 434 58 470C52 490 62 508 62 524Z', '#a3e4a8'),
-  path('rock', 'M70 534C70 432 140 374 250 370C370 366 450 422 460 534Z', '#c9b8e8'),
-  det('M120 470Q150 450 180 462M360 440Q390 430 414 446', 4),
+  path('weed-1', 'M528 526C498 470 556 440 526 386C514 362 538 344 560 346C548 384 590 414 574 456C566 480 582 506 584 526Z', '#7ed6a5'),
+  path('weed-2', 'M16 526C-4 480 44 450 22 404C14 384 32 370 52 372C44 408 80 432 66 472C60 492 70 510 72 526Z', '#a3e4a8'),
+  path('rock', 'M84 534C84 432 150 380 256 376C376 372 456 426 466 534Z', '#c9b8e8'),
+  det('M130 476Q160 456 190 468M372 450Q402 440 426 456', 4),
   ...girl('', {
-    x: 230, y: 120, s: 1.25, tail: true, hair: 'wavy', legs: false, belt: false,
-    handL: [-62, 126], handR: [60, 128],
+    x: 222, y: 128, s: 1.24, tail: true, hair: 'wavy',
+    handL: [-50, 146], handR: [50, 146],
     colors: { hair: '#9b7bff', skirt: '#ff9ec7', fin: '#ffd166', top: '#7fd3ff', belt: '#ffd6ea' },
-    extra: [poly('starclip', starPts(-38, -38, 22, 10), '#ffe36e')],
+    extra: [fstar('starclip', -46, -52, 31, '#ffe36e')],
   }),
-  path('shell-1', 'M440 572C440 532 460 512 480 512C500 512 520 532 520 572Z', '#ffb3c8'),
-  det('M460 568L470 524M480 568L480 516M500 568L490 524', 3.5),
-  path('shell-2', 'M100 580C92 552 108 536 130 542C152 548 156 570 140 584Z', '#ffd6a5'),
-  poly('starfish', starPts(310, 566, 30, 14), '#ff9e7a'),
-  ...[[470, 100, 26], [524, 44, 18], [540, 180, 22], [420, 190, 16], [80, 100, 24], [126, 40, 16], [60, 200, 18]].map(([x, y, r], i) => circ(`bubble-${i + 1}`, x, y, r, '#eafaff')),
+  path('shell-1', 'M420 584C420 530 446 506 474 506C502 506 528 530 528 584Z', '#ffb3c8'),
+  det('M456 572L466 530M474 572L474 520M492 572L482 530', 3.5),
+  path('shell-2', 'M100 590C88 552 110 530 140 538C170 546 176 574 156 592Z', '#ffd6a5'),
+  fstar('starfish', 300, 556, 46, '#ff9e7a'),
+  ...[[476, 96, 32], [548, 40, 24], [548, 170, 28], [80, 96, 30], [140, 30, 22]].map(([x, y, r], i) => circ(`bubble-${i + 1}`, x, y, r, '#eafaff')),
 ]));
 
 // 7. A puppy and a kitten with bows
 pages.push(makePage('page-puppy-kitten', 'Puppy and Kitten', [
   bg('#fff1f6'),
-  ell('rug', 300, 520, 290, 64, '#c4b5fd'),
-  ell('rug-in', 300, 520, 220, 40, '#ddd6fe'),
-  path('heart-1', heartD(300, 90, 34), '#ff9ec7'),
-  path('heart-2', heartD(80, 80, 26), '#ffd6e8'), path('heart-3', heartD(520, 80, 26), '#ffd6e8'),
+  path('floor', 'M-10 440L610 440L610 610L-10 610Z', '#ffe4ef'),
+  ell('rug', 300, 522, 280, 64, '#c4b5fd'),
+  path('heart-1', heartD(300, 86, 50), '#ff9ec7'),
   // puppy (left)
-  ell('pup-body', 180, 420, 84, 92, '#f5deb3'),
-  ell('pup-belly', 180, 440, 50, 60, '#fff6e5'),
-  ell('pup-paw-l', 140, 506, 32, 20, '#fff6e5'), ell('pup-paw-r', 220, 506, 32, 20, '#fff6e5'),
-  circ('pup-head', 180, 262, 82, '#f5deb3'),
-  ell('pup-ear-l', 104, 268, 28, 58, '#c08a5b', 18), ell('pup-ear-r', 256, 268, 28, 58, '#c08a5b', -18),
-  ell('pup-patch', 214, 240, 26, 22, '#e6c49a'),
-  ell('pup-muzzle', 180, 298, 40, 30, '#fff6e5'),
-  ell('pup-nose', 180, 282, 19, 14, '#6b4a5b'),
-  det('M150 246L150 256M210 246L210 256', 9),
-  det('M180 296L180 308M164 310Q180 318 196 310', 4),
-  det('M168 312Q180 340 192 312'),
-  path('pup-collar', 'M126 330Q180 354 234 330L236 360Q180 386 124 360Z', '#7fd3ff'),
-  path('pup-bow-l', 'M160 204L122 178L124 232Z', '#ff8cc6'), path('pup-bow-r', 'M160 204L198 178L196 232Z', '#ff8cc6'),
-  circ('pup-bow-knot', 160, 204, 15, '#ffd6ea'),
+  ell('pup-body', 178, 420, 86, 94, '#f5deb3'),
+  ell('pup-belly', 178, 440, 52, 60, '#fff6e5'),
+  ell('pup-paw-l', 138, 508, 42, 24, '#fff6e5'), ell('pup-paw-r', 218, 508, 42, 24, '#fff6e5'),
+  ell('pup-ear-l', 92, 276, 34, 64, '#c08a5b', 16), ell('pup-ear-r', 264, 276, 34, 64, '#c08a5b', -16),
+  circ('pup-head', 178, 262, 84, '#f5deb3'),
+  ell('pup-patch', 206, 234, 25, 23, '#e6c49a'),
+  ell('pup-muzzle', 178, 302, 56, 44, '#fff6e5'),
+  ell('pup-nose', 178, 282, 25, 21, '#6b4a5b'),
+  det('M146 242L146 252M206 232L206 242', 9),
+  det('M178 301L178 312M158 314Q178 326 198 314', 4),
+  path('pup-collar', 'M122 336Q178 352 234 336L238 380Q178 408 118 380Z', '#7fd3ff'),
+  lobe('pup-bow-l', 144, 190, -1, 58, 68, '#ff8cc6'), lobe('pup-bow-r', 144, 190, 1, 58, 68, '#ff8cc6'),
+  circ('pup-bow-knot', 144, 190, 22, '#ffd6ea'),
   // kitten (right)
-  path('kit-tail', 'M470 470C540 470 560 400 530 360C520 346 506 350 510 364C530 400 516 440 468 444Z', '#ffd6a5'),
-  ell('kit-body', 420, 430, 74, 84, '#ffd6a5'),
-  ell('kit-belly', 420, 448, 42, 52, '#fff3e0'),
-  ell('kit-paw-l', 386, 506, 28, 18, '#fff3e0'), ell('kit-paw-r', 454, 506, 28, 18, '#fff3e0'),
-  poly('kit-ear-l', [[348, 270], [356, 166], [424, 226]], '#ffd6a5'), poly('kit-ear-r', [[492, 270], [484, 166], [416, 226]], '#ffd6a5'),
-  poly('kit-ear-in-l', [[366, 250], [368, 194], [406, 232]], '#ffb3c8'), poly('kit-ear-in-r', [[474, 250], [472, 194], [434, 232]], '#ffb3c8'),
-  circ('kit-head', 420, 292, 72, '#ffd6a5'),
-  ell('kit-stripe', 420, 236, 20, 14, '#f4b183'),
-  det('M392 284Q398 278 404 284M436 284Q442 278 448 284', 5),
-  det('M414 306L420 312L426 306M420 312Q412 324 404 318M420 312Q428 324 436 318', 4),
-  det('M376 306L346 300M376 316L346 320M464 306L494 300M464 316L494 320', 3.5),
-  path('kit-bow-l', 'M420 368L378 344L380 394Z', '#a78bfa'), path('kit-bow-r', 'M420 368L462 344L460 394Z', '#a78bfa'),
-  circ('kit-bow-knot', 420, 368, 15, '#ddd6fe'),
+  path('kit-tail', 'M462 482C548 494 594 420 566 356C556 334 520 330 516 354C536 408 512 440 462 438Z', '#ffd6a5'),
+  ell('kit-body', 422, 430, 82, 88, '#ffd6a5'),
+  ell('kit-belly', 422, 448, 44, 54, '#fff3e0'),
+  ell('kit-paw-l', 388, 508, 38, 23, '#fff3e0'), ell('kit-paw-r', 456, 508, 38, 23, '#fff3e0'),
+  circ('kit-head', 422, 292, 74, '#ffd6a5'),
+  poly('kit-ear-l', [[352, 262], [354, 162], [428, 226]], '#ffd6a5'), poly('kit-ear-r', [[492, 262], [490, 162], [416, 226]], '#ffd6a5'),
+  ell('kit-stripe', 422, 246, 30, 22, '#f4b183'),
+  det('M394 292Q400 286 406 292M438 292Q444 286 450 292', 5),
+  det('M416 312L422 318L428 312M422 318Q414 330 406 324M422 318Q430 330 438 324', 4),
+  det('M374 312L344 306M374 322L344 326M470 312L500 306M470 322L500 326', 3.5),
+  lobe('kit-bow-l', 422, 374, -1, 64, 72, '#a78bfa'), lobe('kit-bow-r', 422, 374, 1, 64, 72, '#a78bfa'),
+  circ('kit-bow-knot', 422, 374, 22, '#ddd6fe'),
   // a ball to play with
-  circ('ball', 300, 470, 40, '#ffe36e'),
-  path('ball-stripe', 'M262 450Q300 468 338 450L340 482Q300 500 260 482Z', '#ff9ec7'),
+  circ('ball', 300, 458, 48, '#ffe36e'),
+  path('ball-stripe', 'M252.3 462A48 48 0 0 0 347.7 462Z', '#ff9ec7'),
+  det('M272 440Q280 426 296 422'),
 ]));
 
 // 8. Princess carriage with round wheels
 const wheel = (id, cx, cy) => [
-  circ(`${id}`, cx, cy, 66, '#ffd84a'),
-  circ(`${id}-in`, cx, cy, 40, '#fff6cc'),
-  circ(`${id}-hub`, cx, cy, 15, '#ff9ec7'),
-  det(`M${cx - 42} ${cy}L${cx - 14} ${cy}M${cx + 14} ${cy}L${cx + 42} ${cy}M${cx} ${cy - 42}L${cx} ${cy - 14}M${cx} ${cy + 14}L${cx} ${cy + 42}M${cx - 30} ${cy - 30}L${cx - 10} ${cy - 10}M${cx + 10} ${cy + 10}L${cx + 30} ${cy + 30}M${cx + 30} ${cy - 30}L${cx + 10} ${cy - 10}M${cx - 10} ${cy + 10}L${cx - 30} ${cy + 30}`, 4),
+  circ(`${id}`, cx, cy, 70, '#ffd84a'),
+  circ(`${id}-hub`, cx, cy, 24, '#ff9ec7'),
+  det(`M${cx - 58} ${cy}L${cx - 34} ${cy}M${cx + 34} ${cy}L${cx + 58} ${cy}M${cx} ${cy - 58}L${cx} ${cy - 34}M${cx} ${cy + 34}L${cx} ${cy + 58}`, 4.5),
 ];
 pages.push(makePage('page-carriage', 'Princess Carriage', [
   bg('#ffeef7'),
   path('road', 'M-10 500Q300 470 610 500L610 610L-10 610Z', '#e9d5ff'),
-  path('cloud-1', cloudD(20, 40, 150, 72), '#ffffff'), path('cloud-2', cloudD(440, 60, 140, 66), '#ffffff'),
-  poly('star-1', starPts(300, 60, 30, 13), '#ffe36e'),
-  path('bar', 'M36 428L564 428L564 460L36 460Z', '#c4b5fd'),
-  path('body', 'M140 430C110 340 140 230 300 210C460 230 490 340 460 430Z', '#ffb3d9'),
-  path('roof', 'M190 236C220 200 260 186 300 186C340 186 380 200 410 236C370 222 330 216 300 216C270 216 230 222 190 236Z', '#c084fc'),
-  poly('crown', [[250, 196], [242, 128], [272, 158], [300, 112], [328, 158], [358, 128], [350, 196]], '#ffd84a'),
-  circ('crown-gem', 300, 170, 15, '#7fd3ff'),
-  path('door', 'M246 430L246 300A54 54 0 0 1 354 300L354 430Z', '#ff8cc6'),
-  path('window', heartD(300, 318, 34), '#bfe4ff'),
-  circ('lamp-l', 170, 320, 22, '#fff3a6'), circ('lamp-r', 430, 320, 22, '#fff3a6'),
-  circ('knob', 332, 382, 15, '#ffd84a'),
-  path('step', 'M250 430L350 430L362 462L238 462Z', '#a78bfa'),
-  ...wheel('wheel-l', 150, 470), ...wheel('wheel-r', 450, 470),
-  path('heart-1', heartD(70, 220, 24), '#ffd6e8'), path('heart-2', heartD(530, 220, 24), '#ffd6e8'),
+  path('cloud-1', cloudD(14, 30, 160, 80), '#ffffff'), path('cloud-2', cloudD(428, 40, 160, 80), '#ffffff'),
+  fstar('star-1', 300, 54, 46, '#ffe36e'),
+  fstar('star-2', 62, 250, 50, '#fff3a6'), fstar('star-3', 538, 250, 50, '#fff3a6'),
+  path('bar', 'M30 422L570 422L570 466L30 466Z', '#c4b5fd'),
+  path('body', 'M136 430C106 340 140 236 300 214C460 236 494 340 464 430Z', '#ffb3d9'),
+  path('roof', 'M174 254C194 196 248 168 300 168C352 168 406 196 426 254C386 236 342 230 300 230C258 230 214 236 174 254Z', '#c084fc'),
+  poly('crown', [[238, 200], [226, 104], [268, 140], [300, 82], [332, 140], [374, 104], [362, 200]], '#ffd84a'),
+  circ('crown-gem', 300, 166, 22, '#7fd3ff'),
+  path('door', 'M240 430L240 302A60 60 0 0 1 360 302L360 430Z', '#ff8cc6'),
+  circ('window', 300, 310, 34, '#bfe4ff'),
+  circ('knob', 330, 392, 22, '#ffd84a'),
+  circ('lamp-l', 172, 322, 26, '#fff3a6'), circ('lamp-r', 428, 322, 26, '#fff3a6'),
+  path('step', 'M212 426L388 426L388 492L212 492Z', '#a78bfa'),
+  ...wheel('wheel-l', 150, 466), ...wheel('wheel-r', 450, 466),
   sparkle(160, 140, 12), sparkle(440, 150, 12),
 ]));
 
@@ -579,135 +561,127 @@ pages.push(makePage('page-carriage', 'Princess Carriage', [
 pages.push(makePage('page-mannequin', 'Fancy Dress', [
   bg('#fdf2ff'),
   path('floor', 'M-10 510L610 510L610 610L-10 610Z', '#f3d9c4'),
-  path('curtain-l', 'M-10 -10L120 -10C100 120 70 240 40 300C30 360 20 440 -10 470Z', '#ffb3d9'),
-  path('curtain-r', 'M610 -10L480 -10C500 120 530 240 560 300C570 360 580 440 610 470Z', '#ffb3d9'),
-  path('base', 'M210 540C210 512 390 512 390 540C390 560 210 560 210 540Z', '#c4b5fd'),
-  box('pole', 285, 400, 30, 130, '#c69c6d', 4),
-  circ('neck', 300, 108, 24, '#f6e1c8'),
-  path('form', 'M262 128L338 128C376 136 392 156 386 176L214 176C208 156 224 136 262 128Z', '#f6e1c8'),
-  path('bodice', 'M214 172L386 172C380 210 360 240 346 272L254 272C240 240 220 210 214 172Z', '#ff8cc6'),
-  path('skirt-1', 'M254 268L346 268C380 300 410 330 420 360Q300 384 180 360C190 330 220 300 254 268Z', '#ffc2e0'),
-  path('skirt-2', 'M190 350Q300 374 410 350C430 380 446 400 450 420Q300 446 150 420C154 400 170 380 190 350Z', '#e9d5ff'),
-  path('skirt-3', 'M154 412Q300 438 446 412C456 430 462 444 464 456Q300 486 136 456C138 444 144 430 154 412Z', '#bfe4ff'),
-  path('sash', 'M248 250L352 250L349 286L251 286Z', '#a78bfa'),
-  ...flower('rose', 300, 318, 34, '#ff7fae', '#ffe066'),
-  // sewing things
-  path('mirror-frame', 'M458 560L458 340A56 76 0 0 1 570 340L570 560Z', '#ffd84a'),
-  path('mirror', 'M484 560L484 346A30 50 0 0 1 544 346L544 560Z', '#e0f7ff'),
-  det('M496 384L520 366M496 412L532 384', 4),
-  box('spool-top', 40, 436, 88, 28, '#c69c6d', 8), box('thread', 52, 464, 64, 52, '#7fd3ff'), box('spool-bot', 40, 516, 88, 28, '#c69c6d', 8),
-  path('heart', heartD(430, 120, 28), '#ffd6e8'),
-  sparkle(110, 360, 12), sparkle(150, 220, 10), sparkle(460, 240, 10),
+  path('curtain-l', 'M-10 -10L120 -10C100 120 74 240 48 300C36 360 24 440 -10 470Z', '#ffb3d9'),
+  path('curtain-r', 'M610 -10L496 -10C512 120 536 230 562 290C576 340 590 400 610 430Z', '#ffb3d9'),
+  path('base', 'M200 542C200 500 400 500 400 542C400 572 200 572 200 542Z', '#c4b5fd'),
+  box('pole', 279, 400, 42, 130, '#c69c6d', 6),
+  circ('neck', 300, 104, 28, '#f6e1c8'),
+  path('form', 'M258 126L342 126C380 134 396 156 390 180L210 180C204 156 220 134 258 126Z', '#f6e1c8'),
+  path('bodice', 'M210 176L390 176C384 214 362 244 348 272L252 272C238 244 216 214 210 176Z', '#ff8cc6'),
+  path('skirt-1', 'M252 268L348 268C382 300 412 330 422 362Q300 386 178 362C188 330 218 300 252 268Z', '#ffc2e0'),
+  path('skirt-2', 'M186 350Q300 374 414 350C434 380 448 400 452 420Q300 446 148 420C152 400 166 380 186 350Z', '#e9d5ff'),
+  path('skirt-3', 'M152 410Q300 436 448 410C460 432 466 448 468 464Q300 496 132 464C134 448 140 432 152 410Z', '#bfe4ff'),
+  lobe('bow-l', 300, 268, -1, 64, 70, '#ff7fae'), lobe('bow-r', 300, 268, 1, 64, 70, '#ff7fae'),
+  circ('bow-knot', 300, 268, 21, '#ffe066'),
+  path('mirror-frame', 'M440 566L440 340A64 84 0 0 1 568 340L568 566Z', '#ffd84a'),
+  path('mirror', 'M482 566L482 350A22 42 0 0 1 526 350L526 566Z', '#e0f7ff'),
+  det('M492 400L514 384M492 430L516 410', 4),
+  box('spool-top', 30, 418, 100, 42, '#c69c6d', 10), box('thread', 46, 460, 68, 58, '#7fd3ff'), box('spool-bot', 30, 518, 100, 42, '#c69c6d', 10),
+  path('heart', heartD(418, 120, 46), '#ffd6e8'),
+  sparkle(110, 340, 12), sparkle(150, 210, 10), sparkle(470, 240, 10),
 ]));
 
 // 10. Cupcakes and a tiered party cake
 const cupcake = (id, x, y, c1, c2) => [
-  path(`${id}-frost`, `M${x - 56} ${y}C${x - 66} ${y - 30} ${x - 40} ${y - 50} ${x - 20} ${y - 44}C${x - 20} ${y - 80} ${x + 20} ${y - 80} ${x + 20} ${y - 44}C${x + 40} ${y - 50} ${x + 66} ${y - 30} ${x + 56} ${y}Z`, c1),
-  path(`${id}-cup`, `M${x - 56} ${y}L${x + 56} ${y}L${x + 42} ${y + 80}L${x - 42} ${y + 80}Z`, c2),
-  circ(`${id}-cherry`, x, y - 80, 16, '#ff5c8a'),
-  det(`M${x - 30} ${y + 6}L${x - 22} ${y + 74}M${x} ${y + 6}L${x} ${y + 74}M${x + 30} ${y + 6}L${x + 22} ${y + 74}`, 4),
-  det(`M${x} ${y - 94}Q${x + 4} ${y - 110} ${x + 16} ${y - 116}`, 4),
+  path(`${id}-frost`, `M${x - 60} ${y}C${x - 70} ${y - 32} ${x - 42} ${y - 54} ${x - 22} ${y - 48}C${x - 22} ${y - 86} ${x + 22} ${y - 86} ${x + 22} ${y - 48}C${x + 42} ${y - 54} ${x + 70} ${y - 32} ${x + 60} ${y}Z`, c1),
+  path(`${id}-cup`, `M${x - 60} ${y}L${x + 60} ${y}L${x + 46} ${y + 84}L${x - 46} ${y + 84}Z`, c2),
+  circ(`${id}-cherry`, x, y - 86, 21, '#ff5c8a'),
+  det(`M${x - 30} ${y + 12}L${x - 24} ${y + 72}M${x} ${y + 12}L${x} ${y + 72}M${x + 30} ${y + 12}L${x + 24} ${y + 72}`, 4),
+  det(`M${x + 4} ${y - 106}Q${x + 8} ${y - 120} ${x + 20} ${y - 126}`, 4),
 ];
+const icing = (x1, x2, y, k) => {
+  const w = (x2 - x1) / k;
+  let d = `M${x1} ${y + 12}L${x1} ${y}L${x2} ${y}L${x2} ${y + 40}`;
+  for (let i = k - 1; i >= 0; i--) d += `Q${n(x1 + w * (i + 0.5))} ${y + 70} ${n(x1 + w * i)} ${y + 40}`;
+  return d + 'Z';
+};
 pages.push(makePage('page-party-cake', 'Party Cake', [
   bg('#fff6e0'),
   path('table', 'M-10 470L610 470L610 610L-10 610Z', '#bfe4ff'),
-  path('cloth', 'M-10 470L610 470L610 500Q560 530 510 500Q460 530 410 500Q360 530 310 500Q260 530 210 500Q160 530 110 500Q60 530 -10 500Z', '#ffd6ea'),
-  // bunting
-  det('M-10 40Q300 110 610 40', 4),
-  ...[[40, 60], [130, 78], [220, 88], [380, 88], [470, 78], [560, 60]].map(([x, y], i) => poly(`flag-${i + 1}`, [[x - 26, y - 4], [x + 26, y + 4], [x + 2, y + 50]], ['#ff9ec7', '#ffe36e', '#7fd3ff', '#c4b5fd', '#a3e4a8', '#ffb38a'][i])),
-  ell('plate', 300, 478, 152, 26, '#ffffff'),
-  // cake tiers
-  box('tier-1', 180, 380, 240, 96, '#ffc2e0', 12),
-  path('icing-1', 'M180 392L180 380L420 380L420 404Q400 424 380 404Q360 424 340 404Q320 424 300 404Q280 424 260 404Q240 424 220 404Q200 424 180 404Z', '#fff6fb'),
-  box('tier-2', 210, 290, 180, 90, '#e9d5ff', 12),
-  path('icing-2', 'M210 302L210 290L390 290L390 314Q372 334 354 314Q336 334 318 314Q300 334 282 314Q264 334 246 314Q228 334 210 314Z', '#fff6fb'),
-  box('tier-3', 240, 210, 120, 80, '#bfe4ff', 12),
-  path('icing-3', 'M240 222L240 210L360 210L360 232Q345 250 330 232Q315 250 300 232Q285 250 270 232Q255 250 240 232Z', '#fff6fb'),
-  box('candle-1', 256, 150, 30, 60, '#ffe36e', 6), box('candle-2', 314, 150, 30, 60, '#ff9ec7', 6),
-  path('flame-1', 'M271 148C246 128 256 104 271 86C286 104 296 128 271 148Z', '#ffb347'),
-  path('flame-2', 'M329 148C304 128 314 104 329 86C344 104 354 128 329 148Z', '#ffb347'),
-  ...[[220, 440], [300, 440], [380, 440], [250, 350], [350, 350]].map(([x, y], i) => circ(`dot-${i + 1}`, x, y, 15, '#ffffff')),
-  path('heart', heartD(300, 256, 22), '#ff7fae'),
-  ...cupcake('cup-l', 90, 390, '#c4b5fd', '#ff9ec7'),
-  ...cupcake('cup-r', 510, 390, '#a3e4a8', '#ffd166'),
-  path('balloon-l', 'M80 250C40 250 30 200 40 170C50 140 110 140 120 170C130 200 120 250 80 250Z', '#ff9ec7'),
-  path('balloon-r', 'M520 250C480 250 470 200 480 170C490 140 550 140 560 170C570 200 560 250 520 250Z', '#7fd3ff'),
-  det('M80 250Q70 266 84 282M520 250Q530 266 516 282', 3.5),
+  ...[[54, 0], [160, 0], [440, 0], [546, 0]].map(([x, y], i) => poly(`flag-${i + 1}`, [[x - 44, y - 10], [x + 44, y - 10], [x, y + 84]], ['#ff9ec7', '#ffe36e', '#7fd3ff', '#c4b5fd'][i])),
+  ell('plate', 300, 482, 166, 40, '#ffffff'),
+  box('tier-1', 176, 380, 248, 92, '#ffc2e0', 12),
+  path('icing-1', icing(176, 424, 380, 5), '#fff6fb'),
+  box('tier-2', 206, 288, 188, 96, '#e9d5ff', 12),
+  path('icing-2', icing(206, 394, 288, 4), '#fff6fb'),
+  box('tier-3', 236, 196, 128, 96, '#bfe4ff', 12),
+  path('icing-3', icing(236, 364, 196, 3), '#fff6fb'),
+  box('candle-1', 248, 130, 42, 70, '#ffe36e', 8), box('candle-2', 310, 130, 42, 70, '#ff9ec7', 8),
+  path('flame-1', 'M269 130C232 108 242 76 269 46C296 76 306 108 269 130Z', '#ffb347'),
+  path('flame-2', 'M331 130C294 108 304 76 331 46C358 76 368 108 331 130Z', '#ffb347'),
+  ...cupcake('cup-l', 84, 390, '#c4b5fd', '#ff9ec7'),
+  ...cupcake('cup-r', 516, 390, '#a3e4a8', '#ffd166'),
+  path('balloon-l', 'M84 262C38 262 28 206 40 172C52 138 116 138 128 172C140 206 130 262 84 262Z', '#ff9ec7'),
+  path('balloon-r', 'M516 262C470 262 460 206 472 172C484 138 548 138 560 172C572 206 562 262 516 262Z', '#7fd3ff'),
+  det('M84 262Q74 270 86 276M516 262Q526 270 514 276', 3.5),
 ]));
 
 // 11. Snow princess skating on a pond (knitted hat, mittens, scarf)
 pages.push(makePage('page-skating', 'Skating Fun', [
   bg('#e3f2ff'),
   path('snow', 'M-10 380Q150 350 300 372Q450 394 610 360L610 610L-10 610Z', '#ffffff'),
-  ell('pond', 330, 505, 240, 70, '#bde6ff'),
-  det('M150 500Q180 490 210 500M440 530Q470 520 500 530', 3.5),
-  // pine trees
-  poly('tree-l', [[20, 380], [80, 200], [140, 380]], '#8fd9a8'), box('trunk-l', 66, 380, 28, 30, '#c69c6d'),
-  poly('tree-r', [[460, 370], [520, 180], [580, 370]], '#8fd9a8'), box('trunk-r', 506, 370, 28, 30, '#c69c6d'),
-  path('tree-snow-l', 'M56 272L80 200L104 272Q92 262 80 272Q68 262 56 272Z', '#ffffff'),
-  path('tree-snow-r', 'M494 262L520 180L546 262Q533 252 520 262Q507 252 494 262Z', '#ffffff'),
+  ell('pond', 350, 512, 222, 72, '#bde6ff'),
+  det('M150 510Q180 500 210 510M446 540Q476 530 506 540', 3.5),
+  box('trunk-l', 42, 370, 48, 70, '#c69c6d'), box('trunk-r', 496, 362, 48, 66, '#c69c6d'),
+  poly('tree-l', [[-6, 388], [66, 170], [138, 388]], '#8fd9a8'),
+  poly('tree-r', [[450, 376], [520, 176], [590, 376]], '#8fd9a8'),
+  path('tree-snow-l', 'M28 276L66 170L104 276Q85 258 66 276Q47 258 28 276Z', '#ffffff'),
+  path('tree-snow-r', 'M482 282L520 176L558 282Q539 264 520 282Q501 264 482 282Z', '#ffffff'),
   ...girl('', {
-    x: 300, y: 128, s: 1.2, skirt: 'skate', hat: true, scarf: true, mittens: true, skates: true, hair: 'bob',
-    handL: [-104, 78], handR: [104, 78],
-    colors: { hair: '#c0703c', skirt: '#c084fc', top: '#f0abfc', belt: '#ffffff', shoes: '#ffffff', hat: '#ff8cc6', hatBand: '#ffffff', mitt: '#ff8cc6', scarf: '#7fd3ff', scarf2: '#7fd3ff', sleeve: '#f0abfc' },
+    x: 300, y: 164, s: 1.28, skirt: 'skate', hat: true, scarf: true, mittens: true, skates: true, hair: 'bob',
+    handL: [-120, 92], handR: [120, 92], belt: false,
+    colors: { hair: '#c0703c', skirt: '#c084fc', top: '#f0abfc', belt: '#ffffff', shoes: '#ffffff', hat: '#ff8cc6', hatBand: '#ffffff', mitt: '#ff8cc6', scarf: '#7fd3ff', scarf2: '#5bc0f0' },
   }),
-  ...flake('flake-1', 70, 80, 30, '#ffffff'), ...flake('flake-2', 200, 50, 27, '#ffffff'),
-  ...flake('flake-3', 420, 60, 24, '#ffffff'), ...flake('flake-4', 540, 110, 28, '#ffffff'),
-  ...flake('flake-5', 150, 150, 27, '#ffffff'), ...flake('flake-6', 450, 160, 27, '#ffffff'),
-  circ('snowman-body', 66, 548, 44, '#ffffff'), circ('snowman-head', 66, 478, 30, '#ffffff'),
-  path('snowman-hat', 'M40 458L44 424L88 424L92 458Z', '#a78bfa'),
-  det('M56 474L56 478M76 474L76 478', 6), det('M66 486L84 490', 5),
+  ...flake('flake-1', 62, 72, 48, '#ffffff'), ...flake('flake-2', 186, 64, 44, '#ffffff'),
+  ...flake('flake-3', 414, 64, 44, '#ffffff'), ...flake('flake-4', 538, 76, 48, '#ffffff'),
+  circ('snowman-body', 122, 548, 48, '#ffffff'), circ('snowman-head', 122, 472, 34, '#ffffff'),
+  path('snowman-hat', 'M92 452L98 406L146 406L152 452Z', '#a78bfa'),
+  det('M112 468L112 472M132 468L132 472', 6), det('M122 482L140 486', 5),
 ]));
 
 // 12. Butterfly fairy with big wings
-const wing = (id, d, c) => path(id, d, c);
 pages.push(makePage('page-fairy', 'Butterfly Fairy', [
   bg('#eafff3'),
-  path('grass', 'M-10 520Q300 480 610 520L610 610L-10 610Z', '#bdf0c4'),
-  path('moon', 'M520 40A50 50 0 1 0 560 120A40 40 0 1 1 520 40Z', '#fff3a6'),
+  path('grass', 'M-10 520Q300 482 610 520L610 610L-10 610Z', '#bdf0c4'),
+  path('moon', 'M581 12A50 50 0 1 0 581 108A90 90 0 0 1 581 12Z', '#fff3a6'),
   ...girl('', {
-    x: 300, y: 200, s: 1.1, skirt: 'petal', hair: 'long', bangs: 'straight',
-    handL: [-62, 128], handR: [96, 46],
+    x: 300, y: 196, s: 1.22, skirt: 'petal', hair: 'long', crown: true,
+    handL: [-50, 152], handR: [128, 34],
     wings: [
-      wing('wing-tl', 'M-20 50C-80 -60 -220 -90 -224 0C-226 60 -150 96 -30 86Z', '#c4b5fd'),
-      wing('wing-tr', 'M20 50C80 -60 220 -90 224 0C226 60 150 96 30 86Z', '#c4b5fd'),
-      wing('wing-bl', 'M-24 84C-100 96 -170 150 -150 200C-130 240 -60 200 -20 110Z', '#ffb3d9'),
-      wing('wing-br', 'M24 84C100 96 170 150 150 200C130 240 60 200 20 110Z', '#ffb3d9'),
-      circ('spot-l', -150, 10, 28, '#fff3a6'), circ('spot-r', 150, 10, 28, '#fff3a6'),
-      circ('spot-bl', -110, 160, 20, '#7fd3ff'), circ('spot-br', 110, 160, 20, '#7fd3ff'),
+      path('wing-tl', 'M-20 50C-80 -60 -226 -92 -230 0C-232 62 -152 100 -30 90Z', '#c4b5fd'),
+      path('wing-tr', 'M20 50C80 -60 226 -92 230 0C232 62 152 100 30 90Z', '#c4b5fd'),
+      path('wing-bl', 'M-24 88C-104 98 -176 152 -156 206C-136 248 -60 206 -20 112Z', '#ffb3d9'),
+      path('wing-br', 'M24 88C104 98 176 152 156 206C136 248 60 206 20 112Z', '#ffb3d9'),
+      circ('spot-l', -150, 12, 30, '#fff3a6'), circ('spot-r', 150, 12, 30, '#fff3a6'),
+      circ('spot-bl', -114, 166, 22, '#7fd3ff'), circ('spot-br', 114, 166, 22, '#7fd3ff'),
     ],
-    colors: { hair: '#ffd166', skirt: '#a3e4a8', top: '#7ed6a5', belt: '#ffe36e', shoes: '#ff8cc6', bow: '#ff8cc6' },
+    colors: { hair: '#ffd166', skirt: '#a3e4a8', top: '#7ed6a5', belt: '#ffe36e', shoes: '#ff8cc6', crown: '#ffe36e' },
     extra: [
-      path('wand', capD(100, 30, 120, -40, 12), '#ffd84a'),
-      poly('wand-star', starPts(124, -58, 32, 14), '#ffe36e'),
-      poly('tiara', [[-26, -40], [-22, -66], [-10, -52], [0, -72], [10, -52], [22, -66], [26, -40]], '#ffe36e'),
+      path('wand', capD(128, 34, 134, -62, 17), '#ffd84a'),
+      fstar('wand-star', 135, -88, 42, '#ffe36e'),
     ],
   }),
-  ...flower('flower-1', 80, 540, 34, '#ff9ec7', '#ffe066'),
-  ...flower('flower-2', 520, 540, 34, '#c4b5fd', '#ffe066'),
-  sparkle(60, 120, 12), sparkle(120, 60, 10), sparkle(560, 260, 12),
+  ...flower('flower-1', 76, 540, 60, '#ff9ec7', '#ffe066'),
+  ...flower('flower-2', 524, 540, 60, '#c4b5fd', '#ffe066'),
+  sparkle(50, 110, 12), sparkle(110, 40, 10), sparkle(560, 260, 12),
 ]));
 
 // 13. Rainbow, clouds and a smiling sun
-const rainbowCols = ['#ff8fab', '#ffb38a', '#ffe36e', '#a3e4a8', '#7fd3ff', '#c4b5fd'];
+const rainbowCols = ['#ff8fab', '#ffb38a', '#ffe36e', '#a3e4a8', '#7fd3ff'];
 pages.push(makePage('page-rainbow', 'Rainbow Day', [
   bg('#e6f6ff'),
-  path('hill-back', 'M-10 470Q150 400 330 460Q470 500 610 440L610 610L-10 610Z', '#bdf0c4'),
-  path('hill-front', 'M-10 530Q200 480 420 540Q520 560 610 530L610 610L-10 610Z', '#8fd9a8'),
-  ...rainbowCols.map((c, i) => path(`band-${i + 1}`, bandD(300, 440, 202 - i * 28, 230 - i * 28), c)),
-  path('cloud-l', cloudD(30, 370, 240, 110), '#ffffff'),
-  path('cloud-r', cloudD(330, 370, 240, 110), '#ffffff'),
-  path('cloud-top', cloudD(430, 60, 140, 70), '#ffffff'),
-  ...Array.from({ length: 8 }, (_, i) => {
-    const a = i * Math.PI / 4, a1 = a - 0.38, a2 = a + 0.38, R1 = 62, R2 = 122;
-    return poly(`ray-${i + 1}`, [[125 + R1 * Math.cos(a1), 130 + R1 * Math.sin(a1)], [125 + R2 * Math.cos(a), 130 + R2 * Math.sin(a)], [125 + R1 * Math.cos(a2), 130 + R1 * Math.sin(a2)]], '#ffb347');
-  }),
-  circ('sun', 125, 130, 68, '#ffe36e'),
-  det('M103 114L103 124M147 114L147 124', 8),
-  det('M101 146Q125 166 149 146', 4.5),
-  ...flower('flower-1', 70, 556, 34, '#ff9ec7', '#ffe066'),
-  ...flower('flower-2', 530, 556, 34, '#c4b5fd', '#ffe066'),
-  path('heart', heartD(300, 560, 26), '#ff8fab'),
+  path('hill-front', 'M-10 470Q200 426 420 486Q520 506 610 470L610 610L-10 610Z', '#8fd9a8'),
+  ...rainbowCols.map((c, i) => path(`band-${i + 1}`, bandD(330, 452, 214 - i * 42, 256 - i * 42), c)),
+  path('cloud-l', cloudD(-24, 360, 300, 122), '#ffffff'),
+  path('cloud-r', cloudD(326, 360, 300, 122), '#ffffff'),
+  path('cloud-top', cloudD(420, 40, 160, 80), '#ffffff'),
+  poly('rays', starPts(136, 132, 118, 84, 8, -90), '#ffb347'),
+  circ('sun', 136, 132, 64, '#ffe36e'),
+  det('M114 116L114 126M158 116L158 126', 8),
+  det('M112 148Q136 168 160 148', 4.5),
+  fstar('star', 300, 92, 54, '#fff3a6'),
+  ...flower('flower-1', 104, 548, 62, '#ff9ec7', '#ffe066'),
+  ...flower('flower-2', 496, 548, 62, '#c4b5fd', '#ffe066'),
 ]));
 
 // 14. Crown, jewels and a magic wand
@@ -715,59 +689,251 @@ pages.push(makePage('page-crown-jewels', 'Crown and Jewels', [
   bg('#f6ecff'),
   path('table', 'M-10 470L610 470L610 610L-10 610Z', '#ffd6ea'),
   path('pillow', 'M150 420C130 360 170 340 300 340C430 340 470 360 450 420C470 480 430 500 300 500C170 500 130 480 150 420Z', '#a78bfa'),
-  circ('tassel-l', 146, 494, 18, '#ffd84a'), circ('tassel-r', 454, 494, 18, '#ffd84a'),
-  path('crown', 'M190 380L170 200L240 270L300 160L360 270L430 200L410 380Z', '#ffd84a'),
-  box('crown-band', 180, 340, 240, 50, '#ffc94a', 10),
-  circ('point-1', 170, 196, 18, '#ff8fab'), circ('point-2', 300, 154, 20, '#7fd3ff'), circ('point-3', 430, 196, 18, '#ff8fab'),
-  path('gem-big', 'M300 220L330 262L300 304L270 262Z', '#ff6fa8'),
-  circ('gem-1', 236, 365, 15, '#7fd3ff'), circ('gem-2', 300, 365, 15, '#a3e4a8'), circ('gem-3', 364, 365, 15, '#7fd3ff'),
-  // wand
-  path('wand', capD(460, 320, 516, 140, 13), '#ffffff'),
-  poly('wand-star', starPts(520, 110, 48, 22, 5, -80), '#ffe36e'),
-  // necklace of beads
-  ...Array.from({ length: 7 }, (_, i) => {
-    const t = (i - 3) * 0.25, x = 300 + Math.sin(t) * 200, y = 476 + Math.cos(t) * 40;
-    return circ(`bead-${i + 1}`, n(x), n(y + 60), 16, ['#ffd6ea', '#bfe4ff', '#ffd6ea', '#ff9ec7', '#ffd6ea', '#bfe4ff', '#ffd6ea'][i]);
-  }),
-  // ring
-  circ('ring', 90, 304, 50, '#ffd84a'), circ('ring-in', 90, 304, 24, '#f6ecff'),
-  path('ring-gem', 'M90 222L120 250L90 278L60 250Z', '#7fd3ff'),
-  path('heart', heartD(90, 120, 32), '#ff9ec7'),
-  poly('star', starPts(220, 80, 28, 12), '#fff3a6'),
-  sparkle(380, 80, 12), sparkle(520, 250, 10), sparkle(40, 410, 10), sparkle(150, 230, 10),
+  circ('tassel-l', 144, 494, 24, '#ffd84a'), circ('tassel-r', 456, 494, 24, '#ffd84a'),
+  path('crown', 'M190 380L168 204L240 272L300 160L360 272L432 204L410 380Z', '#ffd84a'),
+  box('crown-band', 174, 330, 252, 62, '#ffc94a', 12),
+  circ('point-1', 166, 194, 24, '#ff8fab'), circ('point-2', 300, 148, 26, '#7fd3ff'), circ('point-3', 434, 194, 24, '#ff8fab'),
+  path('gem-big', 'M300 216L334 264L300 312L266 264Z', '#ff6fa8'),
+  circ('gem-1', 236, 362, 21, '#7fd3ff'), circ('gem-2', 300, 362, 21, '#a3e4a8'), circ('gem-3', 364, 362, 21, '#7fd3ff'),
+  path('wand', capD(470, 330, 520, 150, 20), '#ffffff'),
+  fstar('wand-star', 526, 110, 58, '#ffe36e', -80),
+  ...Array.from({ length: 5 }, (_, i) => circ(`bead-${i + 1}`, 180 + i * 60, 556 - Math.abs(i - 2) * 10, 22, ['#ffd6ea', '#bfe4ff', '#ff9ec7', '#bfe4ff', '#ffd6ea'][i])),
+  circ('ring', 92, 312, 62, '#ffd84a'), circ('ring-in', 92, 312, 22, '#f6ecff'),
+  path('ring-gem', 'M92 214L128 250L92 284L56 250Z', '#7fd3ff'),
+  path('heart', heartD(92, 92, 48), '#ff9ec7'),
+  fstar('star', 238, 74, 50, '#fff3a6'),
+  sparkle(380, 70, 12), sparkle(40, 420, 10), sparkle(560, 260, 10),
 ]));
 
 // 15. Shoe and handbag boutique shelf
 pages.push(makePage('page-boutique', 'Shoe and Bag Shop', [
   bg('#fff1f6'),
-  path('awning', 'M-10 -10L610 -10L610 60Q585 92 560 60Q535 92 510 60Q485 92 460 60Q435 92 410 60Q385 92 360 60Q335 92 310 60Q285 92 260 60Q235 92 210 60Q185 92 160 60Q135 92 110 60Q85 92 60 60Q35 92 10 60Q-5 80 -10 70Z', '#ff9ec7'),
-  ...[0, 2, 4, 6, 8, 10].map((j, i) => { const x = 10 + 50 * j; return path(`stripe-${i + 1}`, `M${x} -10L${x + 50} -10L${x + 50} 60Q${x + 25} 92 ${x} 60Z`, '#ffffff'); }),
-  box('shelf-1', 30, 250, 540, 30, '#c69c6d', 6),
-  box('shelf-2', 30, 450, 540, 30, '#c69c6d', 6),
-  path('floor', 'M-10 540L610 540L610 610L-10 610Z', '#e9d5ff'),
-  // top shelf: high heel, boot, ballet flat
-  path('heel-block', 'M54 186L96 208L88 250L58 250Z', '#c084fc'),
-  path('heel', 'M58 172C58 156 78 152 88 164C108 194 144 212 200 220C228 224 234 240 228 250L122 250C102 230 82 216 60 208Z', '#ff8cc6'),
-  path('heel-bow', heartD(150, 204, 21), '#ffe36e'),
-  path('boot', 'M260 250L260 120L330 120L330 200C360 204 380 220 380 250Z', '#c4b5fd'),
-  box('boot-cuff', 252, 112, 86, 30, '#ffffff', 8),
-  path('flat', 'M420 250C410 216 470 206 530 214C560 218 566 240 556 250Z', '#7fd3ff'),
-  circ('flat-flower', 470, 216, 16, '#ffb3d9'),
+  ...Array.from({ length: 12 }, (_, j) => { const x = 10 + 50 * j; return path(`stripe-${j + 1}`, `M${x === 10 ? -10 : x} -10L${x + 50 + (j === 11 ? 20 : 0)} -10L${x + 50 + (j === 11 ? 20 : 0)} 60Q${x + 25} 94 ${x} 60${x === 10 ? 'L-10 60' : ''}Z`, j % 2 ? '#ff9ec7' : '#ffffff'); }),
+  box('shelf-1', 24, 244, 552, 44, '#c69c6d', 8),
+  box('shelf-2', 24, 466, 552, 44, '#c69c6d', 8),
+  path('floor', 'M-10 556L610 556L610 610L-10 610Z', '#e9d5ff'),
+  // top shelf: high heel, boot, slipper
+  path('heel-block', 'M36 154L124 196L116 246L40 246Z', '#c084fc'),
+  path('heel', 'M52 158C52 138 76 134 88 148C110 180 148 202 204 210C236 214 246 234 238 246L114 246C106 218 84 200 54 192Z', '#ff8cc6'),
+  path('boot', 'M256 246L256 120L334 120L334 196C366 200 388 218 388 246Z', '#c4b5fd'),
+  box('boot-cuff', 246, 104, 98, 44, '#ffffff', 12),
+  path('flat', 'M418 246C406 206 466 194 530 202C566 206 574 234 562 246Z', '#7fd3ff'),
   // bottom shelf: handbags
-  path('bag-1-handle', 'M76 380C76 290 184 290 184 380L158 380C158 326 102 326 102 380Z', '#c084fc'),
-  path('bag-1', 'M60 380L200 380L190 450L70 450Z', '#ffb3d9'),
-  path('bag-1-flap', 'M60 380L200 380L190 410Q130 430 70 410Z', '#ff8cc6'),
-  circ('bag-1-clasp', 130, 414, 15, '#ffd84a'),
-  path('bag-2-handle', 'M254 360C254 290 346 290 346 360L320 360C320 322 280 322 280 360Z', '#ffd84a'),
-  path('bag-2', 'M240 360L360 360C380 360 384 450 360 450L240 450C216 450 220 360 240 360Z', '#a3e4a8'),
-  path('bag-2-heart', heartD(300, 404, 22), '#ff8fab'),
-  path('bag-3-handle', 'M426 372C426 288 514 288 514 372L488 372C488 320 452 320 452 372Z', '#ffd166'),
-  path('bag-3', 'M430 360C410 360 400 380 404 410C408 440 430 450 470 450C510 450 532 440 536 410C540 380 530 360 510 360Z', '#c4b5fd'),
-  poly('bag-3-star', starPts(470, 406, 28, 12), '#ffe36e'),
+  path('bag-1-handle', 'M64 386C64 276 196 276 196 386L152 386C152 326 108 326 108 386Z', '#c084fc'),
+  path('bag-1', 'M52 380L208 380L196 466L64 466Z', '#ffb3d9'),
+  path('bag-1-flap', 'M52 380L208 380L198 418Q130 444 62 418Z', '#ff8cc6'),
+  circ('bag-1-clasp', 130, 432, 22, '#ffd84a'),
+  path('bag-2-handle', 'M236 380C236 266 364 266 364 380L320 380C320 318 280 318 280 380Z', '#ffd84a'),
+  path('bag-2', 'M238 370L362 370C386 370 390 466 362 466L238 466C214 466 214 370 238 370Z', '#a3e4a8'),
+  circ('bag-2-button', 300, 418, 24, '#ff8fab'),
+  path('bag-3-handle', 'M404 384C404 276 536 276 536 384L492 384C492 326 448 326 448 384Z', '#ffd166'),
+  path('bag-3', 'M424 372C402 372 392 394 396 424C400 456 424 466 470 466C516 466 540 456 544 424C548 394 538 372 516 372Z', '#c4b5fd'),
+  fstar('bag-3-star', 470, 420, 42, '#ffe36e'),
   // a pair of rain boots on the floor
-  path('boot-l', 'M196 592L196 500Q196 488 208 488L248 488Q260 488 260 500L260 552L292 556Q316 560 316 592Z', '#ffd166'),
-  path('boot-r', 'M346 592L346 500Q346 488 358 488L398 488Q410 488 410 500L410 552L442 556Q466 560 466 592Z', '#7fd3ff'),
-  box('cuff-l', 188, 480, 80, 30, '#ffffff', 12), box('cuff-r', 338, 480, 80, 30, '#ffffff', 12),
+  path('boot-l', 'M186 612L186 520L252 520L252 556L294 560Q320 564 320 612Z', '#ffd166'),
+  path('boot-r', 'M352 612L352 520L418 520L418 556L460 560Q486 564 486 612Z', '#7fd3ff'),
+  box('cuff-l', 178, 506, 82, 42, '#ffffff', 12), box('cuff-r', 344, 506, 82, 42, '#ffffff', 12),
+]));
+
+/* ============================== round 2: ten more pages ============================== */
+
+// 16. A ballerina doll dancing on a stage
+pages.push(makePage('page-ballerina', 'Ballerina', [
+  bg('#fdeaff'),
+  path('floor', 'M-10 470L610 470L610 610L-10 610Z', '#f3d9c4'),
+  path('curtain-l', 'M-10 -10L130 -10C110 140 80 320 40 470L-10 470Z', '#c4b5fd'),
+  path('curtain-r', 'M610 -10L470 -10C490 140 520 320 560 470L610 470Z', '#c4b5fd'),
+  path('valance', 'M-10 -10L610 -10L610 50Q575 92 540 50Q505 92 470 50Q435 92 400 50Q365 92 330 50Q295 92 260 50Q225 92 190 50Q155 92 120 50Q85 92 50 50Q15 92 -10 56Z', '#ff9ec7'),
+  fstar('star-1', 150, 150, 46, '#fff3a6'), fstar('star-2', 450, 150, 46, '#fff3a6'),
+  ...flower('bouquet', 506, 534, 58, '#ffb3d9', '#ffe066'),
+  ...girl('', {
+    x: 300, y: 206, s: 1.18, skirt: 'tutu', hair: 'bob', bow: true, shoeY: 302,
+    handL: [-76, -30], handR: [76, -30],
+    colors: { hair: '#f7c948', skirt: '#ffc2e0', top: '#ff8cc6', belt: '#ffe36e', shoes: '#ff8cc6', bow: '#a78bfa', knot: '#ffd6ea' },
+  }),
+  sparkle(90, 300, 12), sparkle(510, 300, 12),
+]));
+
+// 17. The doll's dream bedroom with a canopy bed
+pages.push(makePage('page-dream-bedroom', 'Dream Bedroom', [
+  bg('#fff3e6'),
+  path('floor', 'M-10 450L610 450L610 610L-10 610Z', '#e9d5ff'),
+  ell('rug', 240, 540, 210, 46, '#ffb3d9'),
+  box('window-frame', 402, 62, 176, 166, '#ffffff', 14),
+  box('window-glass', 444, 104, 92, 82, '#bfe4ff', 8),
+  path('canopy', 'M60 60L380 60L380 110Q353 146 326 110Q300 146 273 110Q246 146 220 110Q193 146 166 110Q140 146 113 110Q86 146 60 110Z', '#ff9ec7'),
+  path('drape-l', 'M60 104L122 104C108 220 118 340 142 452L60 452Z', '#ffc2e0'),
+  path('drape-r', 'M380 104L318 104C332 220 322 340 298 452L380 452Z', '#ffc2e0'),
+  path('headboard', 'M110 452L110 250Q220 170 330 250L330 452Z', '#c4b5fd'),
+  path('heart', heartD(220, 262, 46), '#ff8cc6'),
+  ell('pillow-l', 172, 344, 52, 32, '#ffffff'), ell('pillow-r', 268, 344, 52, 32, '#ffffff'),
+  path('blanket', 'M92 364L348 364L362 470L78 470Z', '#a3e4a8'),
+  box('bed-frame', 70, 466, 300, 44, '#c69c6d', 10),
+  det('M120 410Q220 430 320 410', 4),
+  circ('bear-ear-l', 460, 380, 30, '#e0a77f'), circ('bear-ear-r', 544, 380, 30, '#e0a77f'),
+  ell('bear-body', 502, 506, 56, 60, '#e0a77f'),
+  circ('bear-head', 502, 424, 47, '#e0a77f'),
+  ell('bear-snout', 502, 442, 27, 22, '#ffe4c4'),
+  det('M486 410L486 416M518 410L518 416', 7), det('M496 434L508 434', 6),
+]));
+
+// 18. A garden tea party
+pages.push(makePage('page-tea-party', 'Tea Party', [
+  bg('#e6f6ff'),
+  path('grass', 'M-10 380Q300 340 610 380L610 610L-10 610Z', '#bdf0c4'),
+  circ('sun', 530, 76, 48, '#ffe36e'),
+  path('cloud', cloudD(30, 36, 180, 84), '#ffffff'),
+  ...[[110, 0], [230, 0]].map(([x, y], i) => poly(`flag-${i + 1}`, [[x - 44, y - 10], [x + 44, y - 10], [x, y + 84]], ['#ff9ec7', '#c4b5fd'][i])),
+  ell('cloth-top', 300, 384, 254, 62, '#ffd6ea'),
+  path('cloth-front', 'M46 384A254 62 0 0 0 554 384L574 540Q300 600 26 540Z', '#ff9ec7'),
+  path('heart', heartD(300, 506, 44), '#ffffff'),
+  ell('teapot-handle', 384, 300, 36, 46, '#7fd3ff'),
+  path('spout', 'M246 290C210 290 196 262 170 238L144 262C168 302 196 356 252 356Z', '#7fd3ff'),
+  ell('teapot', 300, 316, 76, 62, '#bfe4ff'),
+  path('lid', 'M238 268C244 204 356 204 362 268Z', '#7fd3ff'),
+  circ('knob', 300, 204, 24, '#ffd84a'),
+  det('M250 330Q300 350 350 330', 4),
+  path('cup-l', 'M100 352L188 352L176 420Q144 436 112 420Z', '#ffe36e'),
+  ell('saucer-l', 144, 432, 70, 23, '#ffffff'),
+  path('cup-r', 'M412 352L500 352L488 420Q456 436 424 420Z', '#a3e4a8'),
+  ell('saucer-r', 456, 432, 70, 23, '#ffffff'),
+]));
+
+// 19. A doll walking her bunny
+pages.push(makePage('page-bunny-walk', 'Bunny Walk', [
+  bg('#eaf8ff'),
+  path('grass', 'M-10 440Q300 400 610 440L610 610L-10 610Z', '#bdf0c4'),
+  circ('sun', 520, 74, 46, '#ffe36e'),
+  path('cloud', cloudD(260, 30, 170, 80), '#ffffff'),
+  ...flower('flower', 74, 536, 58, '#ff9ec7', '#ffe066'),
+  ...girl('', {
+    x: 196, y: 168, s: 1.18, skirt: 'a', hair: 'bob', bow: true,
+    handL: [-50, 152], handR: [86, 130],
+    colors: { hair: '#8b5a3c', skirt: '#c4b5fd', top: '#f0abfc', belt: '#ffffff', shoes: '#ff8cc6', bow: '#ff8cc6', knot: '#ffd6ea' },
+  }),
+  ell('bun-ear-l', 412, 324, 22, 54, '#ffffff', -12),
+  ell('bun-ear-r', 458, 318, 22, 54, '#ffffff', 12),
+  ell('bun-body', 474, 478, 76, 60, '#ffffff'),
+  circ('bun-head', 434, 402, 46, '#ffffff'),
+  circ('bun-tail', 558, 476, 27, '#ffe4f1'),
+  ell('bun-paw', 420, 524, 34, 20, '#ffe4f1'),
+  det('M418 396L418 404M450 396L450 404', 7), det('M428 418L434 424L440 418', 4),
+  det('M298 320C340 360 380 400 416 436', 3.5),
+]));
+
+// 20. A magic treehouse
+pages.push(makePage('page-treehouse', 'Treehouse', [
+  bg('#e3f4ff'),
+  path('grass', 'M-10 480Q300 440 610 480L610 610L-10 610Z', '#bdf0c4'),
+  circ('sun', 76, 76, 48, '#ffe36e'),
+  path('trunk', 'M260 520C276 420 270 300 262 220L338 220C330 300 324 420 340 520Z', '#c69c6d'),
+  circ('leaves-1', 190, 190, 100, '#8fd9a8'), circ('leaves-3', 410, 190, 100, '#8fd9a8'),
+  circ('leaves-2', 300, 130, 112, '#7ed6a5'),
+  box('house', 200, 230, 200, 130, '#ffd6a5', 6),
+  poly('roof', [[180, 236], [300, 150], [420, 236]], '#ff8fab'),
+  path('door', 'M248 360L248 290A26 26 0 0 1 300 290L300 360Z', '#c084fc'),
+  circ('window', 352, 290, 28, '#fff3a6'),
+  box('ladder', 206, 356, 64, 156, '#e0a77f', 6),
+  det('M220 390L256 390M220 424L256 424M220 458L256 458M220 492L256 492', 4.5),
+  ...flower('flower', 520, 540, 58, '#c4b5fd', '#ffe066'),
+  fstar('star', 520, 80, 44, '#fff3a6'),
+]));
+
+// 21. A hot-air balloon ride
+pages.push(makePage('page-balloon-ride', 'Balloon Ride', [
+  bg('#dff2ff'),
+  path('hill-2', 'M140 620Q380 400 610 500L610 620Z', '#8fd9a8'),
+  path('hill-1', 'M-10 500Q170 430 400 620L-10 620Z', '#bdf0c4'),
+  circ('sun', 520, 80, 50, '#ffe36e'),
+  path('cloud-1', cloudD(20, 60, 160, 76), '#ffffff'),
+  path('cloud-2', cloudD(440, 290, 150, 72), '#ffffff'),
+  path('balloon', 'M300 30C424 30 466 130 446 210C428 278 354 314 334 330L266 330C246 314 172 278 154 210C134 130 176 30 300 30Z', '#ff9ec7'),
+  path('stripe-m', 'M300 30C352 110 350 230 336 290L264 290C250 230 248 110 300 30Z', '#ffe36e'),
+  path('band', 'M156 222Q300 262 444 222C428 272 370 310 342 338L258 338C230 310 172 272 156 222Z', '#c4b5fd'),
+  det('M192 268L192 454M408 268L408 454', 4),
+  ...place([path('hair', HAIR.bob, '#f2c14e'), path('face', FACE_D, SKIN), ...FACE], 300, 412, 0.92),
+  box('basket', 170, 452, 260, 86, '#e0a77f', 12),
+  det('M196 482L404 482M196 512L404 512', 4),
+  sparkle(200, 380, 10), sparkle(420, 420, 10),
+]));
+
+// 22. A sleepy owl on the moon
+pages.push(makePage('page-sleepy-owl', 'Sleepy Owl', [
+  bg('#d9d4ff'),
+  path('moon', 'M330 50A250 250 0 1 0 330 570A300 300 0 0 1 330 50Z', '#fff3a6'),
+  path('cloud', cloudD(330, 470, 250, 110), '#ffffff'),
+  fstar('star-1', 520, 90, 46, '#ffe36e'), fstar('star-2', 520, 330, 42, '#ffffff'),
+  ell('wing-l', 186, 336, 32, 70, '#a78bfa', 12), ell('wing-r', 414, 336, 32, 70, '#a78bfa', -12),
+  ell('owl', 300, 290, 118, 124, '#c4b5fd'),
+  ell('belly', 300, 344, 54, 58, '#ffe4f1'),
+  poly('beak', [[266, 246], [334, 246], [300, 304]], '#ffb347'),
+  det('M238 236Q256 250 274 236M326 236Q344 250 362 236', 4.5),
+  det('M282 334Q300 344 318 334M286 362Q300 372 314 362', 3.5),
+  ell('feet', 300, 426, 58, 22, '#ffb347'),
+  path('cap', 'M214 190C226 110 290 66 384 62C348 98 362 148 386 190Z', '#ff9ec7'),
+  circ('pompom', 392, 64, 28, '#ffffff'),
+  path('cap-band', 'M196 166Q300 148 404 166L408 222Q300 202 192 222Z', '#ffffff'),
+  sparkle(560, 200, 10), sparkle(450, 440, 10), sparkle(560, 420, 12),
+]));
+
+// 23. An ice-cream cart
+const scoop = (id, x, y, c1, c2) => [
+  poly(`${id}-cone`, [[x - 38, y], [x + 38, y], [x, y + 96]], '#f2c98e'),
+  circ(`${id}-scoop`, x, y - 14, 34, c1),
+  circ(`${id}-cherry`, x, y - 58, 24, c2),
+];
+pages.push(makePage('page-ice-cream', 'Ice-Cream Cart', [
+  bg('#fff6e0'),
+  path('ground', 'M-10 500L610 500L610 610L-10 610Z', '#ffe4b5'),
+  circ('sun', 78, 74, 48, '#ffe36e'),
+  box('pole-l', 140, 200, 44, 140, '#c4b5fd', 8), box('pole-r', 416, 200, 44, 140, '#c4b5fd', 8),
+  ...Array.from({ length: 6 }, (_, j) => box(`awning-${j + 1}`, 110 + 64 * j, 150, 64, 64, j % 2 ? '#ffffff' : '#ff9ec7')),
+  path('awning-top', 'M100 156L300 80L500 156Z', '#ff8fab'),
+  box('cart', 120, 330, 360, 176, '#a6e6ff', 18),
+  path('sign', heartD(300, 404, 46), '#ffffff'),
+  circ('wheel-l', 190, 500, 50, '#c084fc'), circ('wheel-r', 410, 500, 50, '#c084fc'),
+  det('M190 474L190 526M164 500L216 500M410 474L410 526M384 500L436 500', 4.5),
+  ...scoop('ice-1', 246, 290, '#ffb3d9', '#ff5c8a'),
+  ...scoop('ice-2', 354, 290, '#a3e4a8', '#ff5c8a'),
+  fstar('star', 520, 80, 44, '#fff3a6'),
+]));
+
+// 24. A sandcastle at the beach
+pages.push(makePage('page-sandcastle', 'Sandcastle', [
+  bg('#d6f1ff'),
+  path('sea', 'M-10 300Q150 280 300 300Q450 320 610 300L610 420L-10 420Z', '#7fd3ff'),
+  path('sand', 'M-10 400Q300 370 610 400L610 610L-10 610Z', '#ffe4b5'),
+  circ('sun', 520, 84, 52, '#ffe36e'),
+  path('cloud', cloudD(40, 50, 180, 84), '#ffffff'),
+  box('castle', 180, 360, 240, 150, '#f6c88a', 6),
+  box('tower-l', 150, 290, 104, 220, '#f2c98e', 6), box('tower-r', 346, 290, 104, 220, '#f2c98e', 6),
+  path('tower-m', 'M240 270L240 226L274 226L274 250L326 250L326 226L360 226L360 360L240 360Z', '#f6c88a'),
+  path('door', 'M268 510L268 440A32 32 0 0 1 332 440L332 510Z', '#e0a77f'),
+  banner('flag', 300, 232, '#ff9ec7'),
+  path('bucket', 'M470 460L560 460L548 560L482 560Z', '#ff9ec7'),
+  det('M470 460C470 400 560 400 560 460', 4),
+  path('spade', capD(70, 430, 110, 500, 22), '#a3e4a8'),
+  fstar('starfish', 110, 556, 44, '#ff9e7a'),
+  path('shell', 'M330 600C330 548 356 528 382 528C408 528 434 548 434 600Z', '#ffb3c8'),
+]));
+
+// 25. A fairy-tale bridge with swans
+const swan = (id, x, y, flip, c) => place([
+  path(id, 'M-90 -14C-80 40 50 50 74 6C84 -14 70 -34 62 -50C58 -62 70 -76 80 -80L106 -84L82 -98C76 -114 44 -110 42 -92C40 -76 50 -62 40 -44C32 -28 0 -20 -30 -20C-60 -20 -80 -30 -90 -14Z', c),
+  path(`${id}-wing`, 'M-62 12C-42 -14 30 -12 52 12C32 32 -42 34 -62 12Z', '#ffffff'),
+  det('M62 -92L62 -88', 7),
+], x, y, 1.15, flip);
+pages.push(makePage('page-swan-bridge', 'Swan Bridge', [
+  bg('#e6f6ff'),
+  path('river', 'M-10 330L610 330L610 610L-10 610Z', '#a6e6ff'),
+  circ('sun', 300, 80, 50, '#ffe36e'),
+  path('cloud', cloudD(420, 40, 160, 76), '#ffffff'),
+  path('bridge', 'M60 300Q300 200 540 300L540 420L470 420C470 330 130 330 130 420L60 420Z', '#f2c98e'),
+  path('rail', 'M60 256Q300 156 540 256L540 300Q300 200 60 300Z', '#c69c6d'),
+  ...swan('swan-1', 170, 520, false, '#ffffff'),
+  ...swan('swan-2', 440, 540, true, '#ffffff'),
+  ell('lily-1', 70, 560, 50, 22, '#8fd9a8'), ell('lily-2', 560, 450, 44, 20, '#8fd9a8'),
+  ...flower('flower', 60, 160, 58, '#ff9ec7', '#ffe066'),
 ]));
 
 export const PAGES = pages;

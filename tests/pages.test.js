@@ -39,10 +39,14 @@ const wrap = (frag) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600
 const regionTags = (p) => [...p.regions.matchAll(/<(\w+)\s([^>]*?)\/?>/g)].map((m) => ({ tag: m[1], attrs: m[2] }));
 const regionIds = (p) => [...p.regions.matchAll(/data-region="([^"]+)"/g)].map((m) => m[1]);
 
-test('there are 15 pages with unique page- ids and names', () => {
-  assert.equal(PAGES.length, 15);
+test('there are 25 pages with unique page- ids and names', () => {
+  assert.equal(PAGES.length, 25);
   const ids = PAGES.map((p) => p.id);
-  assert.equal(new Set(ids).size, 15);
+  assert.equal(new Set(ids).size, 25);
+  // the first 15 pages keep their ids and order (saved progress and the stories use them); new pages come after
+  assert.deepEqual(ids.slice(0, 15), ['page-ball-gown', 'page-ice-castle', 'page-princess-cape', 'page-best-friends', 'page-unicorn',
+    'page-mermaid', 'page-puppy-kitten', 'page-carriage', 'page-mannequin', 'page-party-cake', 'page-skating', 'page-fairy',
+    'page-rainbow', 'page-crown-jewels', 'page-boutique']);
   for (const p of PAGES) {
     assert.match(p.id, /^page-[a-z0-9]+(-[a-z0-9]+)*$/);
     assert.equal(typeof p.name, 'string');
@@ -96,7 +100,7 @@ function minSide(tag, attrs) {
   } else {
     for (const seg of a('d').matchAll(/([MLCQAZ])([^MLCQAZ]*)/g)) {
       const v = (seg[2].match(/-?\d*\.?\d+/g) || []).map(Number);
-      if (seg[1] === 'A') { for (let i = 0; i + 6 < v.length; i += 7) pts.push([v[i + 5], v[i + 6]], [v[i + 5], v[i + 6] - v[i + 1]]); }
+      if (seg[1] === 'A') { for (let i = 0; i + 6 < v.length; i += 7) pts.push([v[i + 5], v[i + 6]], [v[i + 5], v[i + 6] - v[i + 1]], [v[i + 5] - v[i], v[i + 6]]); }
       else for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
     }
   }
@@ -104,13 +108,13 @@ function minSide(tag, attrs) {
   return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * k;
 }
 
-test('every region is chunky enough for a small finger (at least 26 units across)', () => {
+test('every region is chunky enough for a small finger (bounding box at least 40 units across)', () => {
   const tiny = [];
   for (const p of PAGES) {
     for (const { tag, attrs } of regionTags(p)) {
       assert.ok(!/[a-z]/.test((/\sd="([^"]+)"/.exec(' ' + attrs) || [, ''])[1]), `${p.id}: absolute path commands only`);
       const v = minSide(tag, attrs);
-      if (!(v >= 26)) tiny.push(`${p.id}#${/data-region="([^"]+)"/.exec(attrs)[1]}:${Math.round(v)}`);
+      if (!(v >= 40)) tiny.push(`${p.id}#${/data-region="([^"]+)"/.exec(attrs)[1]}:${Math.round(v)}`);
     }
   }
   assert.deepEqual(tiny, []);
@@ -153,4 +157,91 @@ test('no ids, scripts or external references that could clash or load anything',
     assert.ok(!/\sid="/.test(all), `${p.id}: element ids`);
     assert.ok(!/<script|href=|url\(/i.test(all), `${p.id}: no scripts/links`);
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Rendered check (Playwright, no server): paint every region a distinct colour with crisp edges,
+// draw the lines on top, then look at the pixels.
+//  - every colour boundary between two parts is covered by a drawn line (no hidden piece peeking out)
+//  - every part has a spot at least ~40 units across (finger size at phone scale)
+//  - no visible piece of a part is a sliver (every patch bigger than a crumb is >= ~28 units across)
+// Skipped if Chromium cannot start.
+let chromium = null;
+try { ({ chromium } = await import('playwright')); } catch { /* no playwright */ }
+
+test('rendered: every visible patch is outlined, chunky, and no part peeks out', { timeout: 120000 }, async (t) => {
+  let browser;
+  try { browser = await chromium.launch(); } catch { t.skip('no browser'); return; }
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<html><body></body></html>');
+    for (const p of PAGES) {
+      const r = await page.evaluate(async (p) => {
+        const S = 600;
+        const ids = [...p.regions.matchAll(/data-region="([^"]+)"/g)].map((m) => m[1]);
+        let i = 0;
+        const regs = p.regions.replace(/fill="#fff"/g, () => { i++; return `fill="rgb(${i},200,17)"`; });
+        const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="${S}" height="${S}" shape-rendering="crispEdges">`;
+        const render = async (txt) => {
+          const img = new Image();
+          img.src = URL.createObjectURL(new Blob([txt], { type: 'image/svg+xml' }));
+          await img.decode();
+          const c = document.createElement('canvas'); c.width = S; c.height = S;
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+          return g.getImageData(0, 0, S, S).data;
+        };
+        const A = await render(head + regs + '</svg>');
+        const B = await render(head + regs + p.lines.replace(/stroke="#3b2a4a"/, 'stroke="rgb(0,0,0)"') + '</svg>');
+        const lab = new Int16Array(S * S), vis = new Int16Array(S * S);
+        for (let k = 0; k < S * S; k++) {
+          lab[k] = A[k * 4 + 1] === 200 ? A[k * 4] - 1 : -1;
+          vis[k] = B[k * 4 + 1] === 200 ? B[k * 4] - 1 : -1;
+        }
+        const noLine = {};
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const k = y * S + x, a = vis[k];
+          if (a < 0) continue;
+          for (const k2 of [x + 1 < S ? k + 1 : -1, y + 1 < S ? k + S : -1]) {
+            if (k2 >= 0 && vis[k2] >= 0 && vis[k2] !== a) { const key = [ids[a], ids[vis[k2]]].sort().join('|'); noLine[key] = (noLine[key] || 0) + 1; }
+          }
+        }
+        // chamfer distance to the edge of the part (lines ignored: taps go through them)
+        const D = new Float32Array(S * S);
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const k = y * S + x, L = lab[k];
+          D[k] = (x === 0 || y === 0 || x === S - 1 || y === S - 1 || lab[k - 1] !== L || lab[k + 1] !== L || lab[k - S] !== L || lab[k + S] !== L) ? 0.5 : 1e9;
+        }
+        const rl = (k, k2, w) => { if (lab[k2] === lab[k] && D[k2] + w < D[k]) D[k] = D[k2] + w; };
+        for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) { const k = y * S + x; rl(k, k - 1, 1); rl(k, k - S, 1); rl(k, k - S - 1, 1.414); rl(k, k - S + 1, 1.414); }
+        for (let y = S - 2; y > 0; y--) for (let x = S - 2; x > 0; x--) { const k = y * S + x; rl(k, k + 1, 1); rl(k, k + S, 1); rl(k, k + S + 1, 1.414); rl(k, k + S - 1, 1.414); }
+        const across = {};
+        for (let k = 0; k < S * S; k++) if (lab[k] >= 0) across[ids[lab[k]]] = Math.max(across[ids[lab[k]]] || 0, 2 * D[k]);
+        // visible patches (lines on top) and their size
+        const seen = new Int32Array(S * S).fill(-1), slivers = [];
+        let pc = 0;
+        for (let k0 = 0; k0 < S * S; k0++) {
+          if (vis[k0] < 0 || seen[k0] >= 0) continue;
+          const a = vis[k0], st = [k0]; seen[k0] = pc;
+          let n = 0, best = 0;
+          while (st.length) {
+            const k = st.pop(); n++; best = Math.max(best, 2 * D[k]);
+            const x = k % S;
+            for (const k2 of [x > 0 ? k - 1 : -1, x < S - 1 ? k + 1 : -1, k - S, k + S]) if (k2 >= 0 && k2 < S * S && seen[k2] < 0 && vis[k2] === a) { seen[k2] = pc; st.push(k2); }
+          }
+          if (n >= 25 && best < 28) slivers.push(`${ids[a]}:${n}px`);
+          pc++;
+        }
+        return {
+          unknown: lab.filter((v) => v < 0).length,
+          noLine: Object.entries(noLine).filter(([, v]) => v >= 3).map(([k, v]) => `${k}:${v}`),
+          small: ids.filter((id) => !(across[id] >= 38)).map((id) => `${id}:${Math.round(across[id] || 0)}`),
+          slivers,
+        };
+      }, { regions: p.regions, lines: p.lines });
+      assert.equal(r.unknown, 0, `${p.id}: every pixel belongs to a part`);
+      assert.deepEqual(r.noLine, [], `${p.id}: colour boundaries without a line`);
+      assert.deepEqual(r.small, [], `${p.id}: parts narrower than a finger`);
+      assert.deepEqual(r.slivers, [], `${p.id}: sliver patches`);
+    }
+  } finally { await browser.close(); }
 });
