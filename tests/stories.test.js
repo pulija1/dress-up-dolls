@@ -1,4 +1,4 @@
-// STORY-WRITER: integrity of the 15 bedtime scripts (public/story/js/stories.js) against
+// STORY-WRITER: integrity of the bedtime scripts (one per Color Me page) (public/story/js/stories.js) against
 // docs/CONTRACT-STORY.md and the Color Me pages they animate. node:test, no browser.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -31,9 +31,10 @@ const regionsOf = (page) => new Set([...page.regions.matchAll(/data-region="([^"
 const pageById = Object.fromEntries(PAGES.map((p) => [p.id, p]));
 const words = (text) => text.replace(/\{friend\}/g, "Rosie").split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
 
-test("15 stories with unique story- ids, one per page in PAGES order", () => {
-  assert.equal(STORIES.length, 15);
-  assert.equal(PAGES.length, 15);
+test("one story per page (25), ids story-<page>, in PAGES order", () => {
+  assert.equal(PAGES.length, 25);
+  assert.equal(STORIES.length, PAGES.length);
+  STORIES.forEach((s, i) => assert.equal(s.id, "story-" + PAGES[i].id.replace(/^page-/, ""), `story ${i} id`));
   const ids = new Set();
   STORIES.forEach((s, i) => {
     assert.match(s.id, /^story-[a-z0-9-]+$/, s.id);
@@ -43,7 +44,7 @@ test("15 stories with unique story- ids, one per page in PAGES order", () => {
     assert.equal(typeof s.title, "string");
     assert.ok(s.title.trim().length > 3, `${s.id} title`);
   });
-  assert.equal(new Set(STORIES.map((s) => s.title)).size, 15, "titles unique");
+  assert.equal(new Set(STORIES.map((s) => s.title)).size, STORIES.length, "titles unique");
 });
 
 test("sky and music come from the contract vocabulary", () => {
@@ -94,6 +95,9 @@ const KEEP = {
   "page-mannequin": [[209, 76, 391, 180]], "page-party-cake": [[245, 46, 355, 200]],
   "page-skating": [[204, 18, 396, 236]], "page-fairy": [[246, 59, 354, 250]],
   "page-carriage": [[226, 82, 374, 200]],
+  "page-ballerina": [[189, 99, 411, 258]],
+  "page-bunny-walk": [[92, 61, 318, 234], [379, 261, 491, 448]], "page-balloon-ride": [[231, 349, 369, 464]],
+  "page-sleepy-owl": [[182, 36, 420, 304]],
 };
 const inside = (r, v) => r[0] >= v[0] + 4 && r[1] >= v[1] + 4 && r[2] <= v[2] - 4 && r[3] <= v[3] - 4;
 const overlaps = (a, b) => !!a && !!b && Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 4 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 4;
@@ -193,4 +197,13 @@ test("no banned names anywhere in the stories file", () => {
 test("gentle words only: nothing scary", () => {
   const SCARY = /\b(monster|witch|scary|scared|afraid|danger|dark forest|wolf|ghost|cry|cried|lost|hurt|angry|fight|bad|villain|storm)\b/i;
   for (const s of STORIES) for (const b of s.beats) assert.ok(!SCARY.test(b.text), `${s.id}: "${b.text}"`);
+});
+
+test("the moon effect only where the friend stands on the left and the page has no sun of its own (it rises at the top right, above a right-hand friend)", () => {
+  for (const s of STORIES) {
+    const side = s.beats.map((b) => b.doll?.at).find((a) => a === "left" || a === "right");
+    const moon = s.beats.some((b) => (b.effects ?? []).some((e) => e === "moon" || e === "moon-rise"));
+    if (moon) assert.equal(side, "left", `${s.id} uses the moon with the friend on the ${side}`);
+    if (moon) assert.ok(!regionsOf(pageById[s.pageId]).has("sun"), `${s.id}: moon next to the page's own sun`);
+  }
 });
