@@ -105,19 +105,19 @@ function sampleCanvas(page) {
 
 /* ------------------------------------------------------------------ */
 
-test('the shelf lists 15 stories, one per Color Me page, with thumbnails and a moon badge', async () => {
+test('the shelf lists 25 stories, one per Color Me page, with thumbnails and a moon badge', async () => {
   const { ctx, page } = await open();
   const cards = page.locator('.story-card');
-  assert.equal(await cards.count(), 15);
+  assert.equal(await cards.count(), 25);
   const ids = await page.evaluate(() => window.__story.storyIds());
-  assert.equal(ids.length, 15);
+  assert.equal(ids.length, 25);
   assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.story)), ids);
   const pageIds = await page.evaluate(() => window.__story.stories().map((s) => s.pageId));
   const order = PAGES.map((p) => p.id).filter((id) => pageIds.includes(id));
   assert.deepEqual(pageIds, order, 'same order as Color Me');
-  assert.equal(new Set(pageIds).size, 15, 'one story per page');
+  assert.equal(new Set(pageIds).size, 25, 'one story per page');
   assert.equal(await page.locator('.story-card .card-pic svg [data-region]').count() > 15 * 5, true, 'thumbnails drawn from the pages');
-  assert.equal(await page.locator('.story-card .badge').count(), 15);
+  assert.equal(await page.locator('.story-card .badge').count(), 25);
   assert.equal(await page.locator('#btn-movies').isVisible(), true, 'My Movies button');
   assert.equal(await page.title(), 'Story Time · Pulijala Games');
   assert.equal(await page.locator('a[href]').count(), 0, 'no links in the page');
@@ -154,7 +154,7 @@ test('the shelf thumbnail and the film use the child\'s own colours', async () =
 test('every story plays: each beat renders a rich, non-blank frame with the friend\'s name in the words', async () => {
   const { ctx, page } = await open({ width: 1280, height: 720, storage: { 'dressup.v1.character': 'zoe', 'dressup.v1.current': JSON.stringify({ dresses: 'dress-ice-queen' }) } });
   const stories = await page.evaluate(() => window.__story.stories());
-  assert.equal(stories.length, 15);
+  assert.equal(stories.length, 25);
   let named = 0;
   for (const st of stories) {
     await playStory(page, st.id);

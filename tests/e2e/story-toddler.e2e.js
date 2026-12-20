@@ -606,7 +606,9 @@ test('go home in the middle of a story, come back: shelf, silence, nothing stuck
   await tapEl(page, page.locator('#btn-home'));
   await page.waitForURL(server.url);
   await page.waitForTimeout(300);
-  if (!(await page.locator('.game[data-game="story"]').isVisible())) { await page.touchscreen.tap(380, 500); await page.waitForTimeout(700); }
+  // returning from a game skips the splash; the bubbles pop in, so wait for them (a blind tap could open a game)
+  await page.locator('.game[data-game="story"]').waitFor({ state: 'visible', timeout: 6000 });
+  await page.waitForTimeout(1000); // let the bubbles finish popping in before a child taps one
   assert.equal(await page.locator('.game[data-game="story"]').isVisible(), true, 'back at the hub');
   await tapEl(page, page.locator('.game[data-game="story"]'));
   await page.waitForURL(/story\/$/);
